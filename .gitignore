@@ -1,0 +1,10 @@
+# Build output
+target/
+
+# H2 database files: a real vault must never be committed
+*.mv.db
+
+# IDE files
+.idea/
+*.iml
+.vscode/
