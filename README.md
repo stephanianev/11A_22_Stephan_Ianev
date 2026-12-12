@@ -87,17 +87,17 @@ flowchart TD
 
 | | |
 | --- | --- |
-| Language | Java 21 |
+| Language | Java 25 |
 | Build | Maven, with the Maven Wrapper (`./mvnw`) |
 | Framework | Spring Boot (console only, no web server) and Spring Data JPA with Hibernate |
 | Database | H2 in file mode, with Flyway migrations |
 | Crypto | JDK `javax.crypto`: AES-256-GCM, PBKDF2-HMAC-SHA256, `SecureRandom` |
-| Tests | JUnit 5, Mockito, in-memory H2 |
+| Tests | JUnit 6, Mockito, in-memory H2 |
 | CI | GitHub Actions running `./mvnw verify` |
 
 ## Build and run
 
-You need **JDK 21**. Maven is not needed, because the wrapper downloads it.
+You need **JDK 25**. Maven is not needed, because the wrapper downloads it.
 
 ```bash
 # Build and run all tests

@@ -24,11 +24,19 @@
     <description>Encrypted local password vault with a health auditor</description>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
     </properties>
 
     <dependencies>
-        <!-- Creates the schema and seeds the categories from db/migration -->
+        <!-- Creates the schema and seeds the categories from db/migration.
+
+             Version: deliberately NOT the newest. No version is set here, so Spring
+             Boot 4.2 picks Flyway 12.11.0, although Flyway 13.14.0 exists (checked
+             2026-12-12). Spring Boot sets up and runs Flyway for the app from week 2,
+             and Boot 4.2 is built and tested against Flyway 12. Flyway 13 is a new major
+             version that may change that API, so forcing it here could break the app's
+             startup. Upgrade by moving to a Spring Boot release that manages Flyway 13,
+             not by overriding the version here. -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
