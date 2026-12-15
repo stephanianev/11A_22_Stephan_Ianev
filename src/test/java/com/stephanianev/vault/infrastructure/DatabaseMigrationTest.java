@@ -134,7 +134,7 @@ class DatabaseMigrationTest {
         assertEquals(FOREIGN_KEY_VIOLATION, error.getSQLState());
     }
 
-    // CF3 (database.md 4.3). A NULL would reveal which fields are empty.
+    // CF3 (database.md 4.3). Empty fields are encrypted too, so a NULL is never valid.
     @ParameterizedTest
     @ValueSource(strings = {"title_enc", "url_enc", "username_enc", "password_enc", "notes_enc"})
     void nullInEncryptedColumnIsRejected(String encryptedColumn) throws SQLException {

@@ -32,7 +32,8 @@ CREATE TABLE category (
 );
 
 -- One stored credential. Every _enc column is NOT NULL: empty optional fields are
--- encrypted too, so a NULL can never reveal which entries have no URL, username or notes.
+-- encrypted too, so every column always holds a ciphertext. The length of the ciphertext
+-- still shows when a field is empty (D7).
 -- Sizes fit the largest ciphertext: 500 characters x 4 bytes + 28 = 2,028 bytes,
 -- and for notes 4,000 x 4 + 28 = 16,028 bytes (D3).
 CREATE TABLE entry (

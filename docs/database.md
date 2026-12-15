@@ -1,6 +1,6 @@
 # Database design
 
-**Status:** design, before implementation · **Last updated:** 7 Dec 2026
+**Status:** implemented by the migrations V1 and V2 · **Last updated:** 15 Dec 2026
 
 This document expands [section 6 of the design plan](design-plan.md#6-database-and-orm) into a complete database structure. It keeps the five tables and their key columns from the plan. It adds what the plan leaves open: data types, sizes, NULL rules, constraints, delete rules and seed data. Every decision the plan did not already make is marked **(new)** and is listed again in [section 8](#8-decisions).
 
@@ -223,7 +223,7 @@ The key-derivation settings and the wrapped data key. The table is empty until a
 | `updated_at` | `TIMESTAMP(6) WITH TIME ZONE` | NN | | Changes on every edit |
 | `password_changed_at` | `TIMESTAMP(6) WITH TIME ZONE` | NN | | Changes only when the password changes; read by the old-password check |
 
-**Why every `_enc` column is `NOT NULL`:** the plan encrypts empty optional fields too, so an empty field looks like any other. A `NULL` would show which entries have no URL, username or notes.
+**Why every `_enc` column is `NOT NULL`:** the plan encrypts empty optional fields too, so every column always holds a ciphertext and the code never has to handle a missing value. This does not hide which fields are empty: an encrypted empty field is always exactly 28 bytes long, so its length shows it (D7 in [section 8](#8-decisions)).
 
 **Column sizes (new).** AES-GCM adds 28 bytes to the plaintext (12-byte nonce, 16-byte tag), and one character takes up to 4 bytes in UTF-8. So the app limits input length and the columns fit the worst case:
 
@@ -232,7 +232,7 @@ The key-derivation settings and the wrapped data key. The table is empty until a
 | title, URL, username, password | 500 characters | 500 × 4 + 28 = 2,028 bytes | `VARBINARY(2048)` |
 | notes | 4,000 characters | 4,000 × 4 + 28 = 16,028 bytes | `VARBINARY(16384)` |
 
-**Why `TIMESTAMP WITH TIME ZONE`:** the Java side uses `Instant`, and Hibernate 6 maps `Instant` to this type on H2. Because Hibernate only validates the schema (`ddl-auto=validate`), a plain `TIMESTAMP` column would make start-up fail.
+**Why `TIMESTAMP WITH TIME ZONE`:** the Java side uses `Instant`, an exact moment in time, and Hibernate 7 (the version that comes with Spring Boot 4.2) maps `Instant` to this type on H2. A plain `TIMESTAMP` does not store the time zone, so the same value could be read as a different moment after the computer's time zone changes. Hibernate's start-up check (`ddl-auto=validate`) would not catch that mistake, because it accepts a plain `TIMESTAMP` too.
 
 ### 4.4 `audit_run`
 
@@ -306,7 +306,7 @@ These fill gaps in the design plan. None of them changes anything the plan alrea
 | D3 | Input limits of 500 characters per field and 4,000 for notes, with the column sizes in 4.3 | Every column needs a size, and the size must fit the largest ciphertext |
 | D4 | `UNIQUE (run_id, check_type)` | The weak entity's real key: one count per check per run |
 | D5 | `RESTRICT` on categories, `CASCADE` on check counts | Section 5 |
-| D6 | Timestamps are `TIMESTAMP WITH TIME ZONE`, `Instant` in Java | Matches what Hibernate expects, so validation passes |
+| D6 | Timestamps are `TIMESTAMP WITH TIME ZONE`, `Instant` in Java | Stores an exact moment, and is the type Hibernate itself chooses for `Instant` (4.3) |
 
 | D7 | Field lengths stay visible and are documented, not padded | See below |
 

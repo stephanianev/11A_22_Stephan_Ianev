@@ -4,7 +4,7 @@ A single-user console app that keeps your passwords in an **encrypted local vaul
 
 The built-in health auditor checks every stored password for weakness, reuse, age and obvious patterns. It turns the result into a **score from 0 to 100** and keeps a history, so you can watch the score go up as you fix things.
 
-> **Status:** in design. The code is being built over four weeks. The steps under [Build and run](#build-and-run) describe how the finished app will work.
+> **Status:** in development. The code is being built over four weeks. The steps under [Build and run](#build-and-run) describe how the finished app will work.
 
 ## Features
 
@@ -49,12 +49,12 @@ The vault protects you against **someone who steals the database file**. It does
 
 - malware or a keylogger on the computer while the app runs,
 - a weak master password (the app refuses obviously weak ones, but it can't stop a guessable one),
-- someone deleting rows or putting back an older copy of the file.
+- someone deleting rows, editing the values that are not encrypted (such as dates and categories), or putting back an older copy of the file.
 
 Also good to know:
 
-- The file still shows category names, timestamps, audit scores and counts. It never shows titles, usernames, passwords or notes.
-- The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short.
+- The file still shows category names and maximum ages, timestamps, the key-derivation settings, audit scores and counts. It never shows titles, usernames, passwords or notes.
+- The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short and which fields are empty.
 - A revealed password stays in your terminal's scrollback until you clear it.
 - Java cannot reliably wipe text from memory, so clearing keys and passwords from memory is best effort.
 - **Back up your vault by copying the database file.** A forgotten master password cannot be recovered.

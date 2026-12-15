@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Maven build for the Password Vault.
-  For now it only holds what the database migrations and their tests need:
+  For now its only dependencies are what the database migrations and the tests need:
   H2, Flyway and JUnit. The Spring Boot parent is used only to pick matching
   dependency versions, so the app gets the same H2 and Flyway versions later.
 -->
@@ -55,4 +55,19 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Turns on every compiler warning, so they can be fixed (design plan 10). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
