@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Maven build for the Password Vault.
-  For now its only dependencies are what the database migrations and the tests need:
-  H2, Flyway and JUnit. The Spring Boot parent is used only to pick matching
-  dependency versions, so the app gets the same H2 and Flyway versions later.
+  Maven build for the Password Vault: a Spring Boot console app that stores its data
+  with Spring Data JPA in an H2 database, with the schema created by Flyway.
+  The Spring Boot parent picks matching versions for every Spring, Hibernate, H2,
+  Flyway and JUnit dependency, so no version is set below.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -13,7 +13,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -28,6 +28,20 @@
     </properties>
 
     <dependencies>
+        <!-- Spring Data JPA with Hibernate: the entities and repositories in infrastructure -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- Runs the Flyway migrations when the app or a JPA test starts. Spring Boot 4
+             keeps this set-up in its own module. It brings flyway-core with it; the
+             flyway-core entry below stays because it explains the Flyway version. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+
         <!-- Creates the schema and seeds the categories from db/migration.
 
              Version: deliberately NOT the newest. No version is set here, so Spring
@@ -52,6 +66,13 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- @DataJpaTest: tests the repository adapters against an in-memory H2 database -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

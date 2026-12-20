@@ -10,6 +10,8 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
+import org.springframework.stereotype.Component;
+
 import com.stephanianev.vault.domain.crypto.CryptoService;
 import com.stephanianev.vault.domain.exception.TamperedDataException;
 
@@ -27,6 +29,7 @@ import com.stephanianev.vault.domain.exception.TamperedDataException;
  * So a stored value is always the plaintext length plus 28 bytes. The column sizes in
  * docs/database.md rely on this.
  */
+@Component
 public class AesGcmCryptoService implements CryptoService {
 
     /** 12 bytes is the nonce size GCM is designed for (NIST SP 800-38D). */

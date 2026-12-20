@@ -19,12 +19,26 @@ import com.stephanianev.vault.domain.model.VaultEntry;
 public interface EntryRepository {
 
     /**
-     * Saves a new entry, or replaces the stored entry that has the same id.
+     * Stores a new entry.
      *
-     * @param entry the entry to encrypt and store
+     * <p>Adding and updating are two methods, because the caller always knows which one it
+     * means. With a single "save", storage would have to ask the database first whether
+     * the id already exists.
+     *
+     * @param entry the entry to encrypt and store; no stored entry may have its id yet
      * @param key   the unlocked data key
      */
-    void save(VaultEntry entry, SecretKey key);
+    void add(VaultEntry entry, SecretKey key);
+
+    /**
+     * Replaces the stored entry that has the same id.
+     *
+     * @param entry the edited entry to encrypt and store
+     * @param key   the unlocked data key
+     * @throws java.util.NoSuchElementException if no entry has this id, for example
+     *                                          because it was deleted
+     */
+    void update(VaultEntry entry, SecretKey key);
 
     /**
      * Loads and decrypts every entry.
