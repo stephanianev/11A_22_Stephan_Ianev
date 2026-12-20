@@ -22,7 +22,7 @@ The built-in health auditor checks every stored password for weakness, reuse, ag
 
 | Check | Flags a password that… | Severity |
 | --- | --- | --- |
-| Weak password | is on a list of common passwords, is shorter than 12 characters, or is 12 to 15 characters with fewer than 3 kinds of characters | High (−35) |
+| Weak password | is on a list of common passwords, is shorter than 12 characters, has fewer than 6 different characters, is only digits, or is 12 to 15 characters with fewer than 3 kinds of characters | High (−35) |
 | Reused password | is used on more than one entry | High (−35) |
 | Old password | is older than its category allows | Medium (−15) |
 | Username in password | contains the entry's username or title | Medium (−15) |
@@ -48,7 +48,7 @@ flowchart TD
 The vault protects you against **someone who steals the database file**. It does **not** protect against:
 
 - malware or a keylogger on the computer while the app runs,
-- a weak master password (the app refuses obviously weak ones, but it can't stop a guessable one),
+- a guessable master password (the app refuses weak ones by the rules above, but something like `passwordpassword1` still gets through),
 - someone deleting rows, editing the values that are not encrypted (such as dates and categories), or putting back an older copy of the file.
 
 Also good to know:
@@ -57,7 +57,8 @@ Also good to know:
 - The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short and which fields are empty.
 - A revealed password stays in your terminal's scrollback until you clear it.
 - Java cannot reliably wipe text from memory, so clearing keys and passwords from memory is best effort.
-- **Back up your vault by copying the database file.** A forgotten master password cannot be recovered.
+- Changing the master password does not replace the data key. Someone who has an older copy of the file and the old password can still read newer copies.
+- **Back up your vault by copying the database file, with the app closed.** Copying it while the app runs can give a broken backup. A forgotten master password cannot be recovered.
 
 ## Architecture
 
@@ -119,7 +120,8 @@ src/main/java/com/stephanianev/vault
 │                    crypto and repository interfaces (plain Java)
 ├── service          use cases and the key session
 ├── infrastructure   JPA, repository adapters, AES-GCM, PBKDF2
-└── ui               console menus and input
+├── ui               console menus and input
+└── config           start-up wiring of the domain objects
 ```
 
 ## Author

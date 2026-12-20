@@ -2,7 +2,7 @@
 
 **Status:** implemented by the migrations V1 and V2 · **Last updated:** 15 Dec 2026
 
-This document expands [section 6 of the design plan](design-plan.md#6-database-and-orm) into a complete database structure. It keeps the five tables and their key columns from the plan. It adds what the plan leaves open: data types, sizes, NULL rules, constraints, delete rules and seed data. Every decision the plan did not already make is marked **(new)** and is listed again in [section 8](#8-decisions).
+This document expands section 6 of the design plan into a complete database structure. It keeps the five tables and their key columns from the plan. It adds what the plan leaves open: data types, sizes, NULL rules, constraints, delete rules and seed data. Every decision the plan did not already make is marked **(new)** and is listed again in [section 8](#8-decisions).
 
 ## Contents
 
@@ -124,7 +124,7 @@ flowchart LR
 
 ## 3. Logical model
 
-The logical model is the E/R model turned into tables, in crow's-foot notation. Columns marked `enc` hold only AES-GCM ciphertext; they are the highlighted columns in the plan's [ER diagram image](diagrams/er-diagram.png).
+The logical model is the E/R model turned into tables, in crow's-foot notation. Columns marked `enc` hold only AES-GCM ciphertext.
 
 ```mermaid
 erDiagram

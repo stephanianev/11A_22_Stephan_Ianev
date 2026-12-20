@@ -22,4 +22,12 @@ public interface KeyDerivation {
      * @return the derived key-encryption key
      */
     SecretKey derive(char[] masterPassword, byte[] salt, int iterations);
+
+    /**
+     * Names the algorithm. The name is stored with each vault, so a later version of the app
+     * can tell how the vault's key was derived.
+     *
+     * @return the JDK name of the algorithm, for example {@code "PBKDF2WithHmacSHA256"}
+     */
+    String algorithm();
 }

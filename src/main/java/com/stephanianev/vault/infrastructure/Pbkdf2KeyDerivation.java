@@ -8,6 +8,8 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.springframework.stereotype.Component;
+
 import com.stephanianev.vault.domain.crypto.KeyDerivation;
 
 /**
@@ -19,6 +21,7 @@ import com.stephanianev.vault.domain.crypto.KeyDerivation;
  *
  * <p>The result is a 256-bit AES key, used as the key-encryption key that wraps the data key.
  */
+@Component
 public class Pbkdf2KeyDerivation implements KeyDerivation {
 
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
@@ -40,6 +43,11 @@ public class Pbkdf2KeyDerivation implements KeyDerivation {
         } finally {
             spec.clearPassword();
         }
+    }
+
+    @Override
+    public String algorithm() {
+        return ALGORITHM;
     }
 
     /**
