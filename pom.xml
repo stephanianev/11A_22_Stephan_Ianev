@@ -78,7 +78,16 @@
     </dependencies>
 
     <build>
+        <!-- A fixed name, so the README's "java -jar target/password-vault.jar" works. -->
+        <finalName>password-vault</finalName>
         <plugins>
+            <!-- Packs the app and its libraries into one runnable jar. The Spring Boot parent
+                 sets its version and runs its repackage goal. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
             <!-- Turns on every compiler warning, so they can be fixed. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

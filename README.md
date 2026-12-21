@@ -15,7 +15,7 @@ The built-in health auditor checks every stored password for weakness, reuse, ag
 | Health audit | Four checks (weak, reused, old, username inside the password) produce a 0 to 100 score and a list of what to fix. |
 | Audit history | Each audit saves only its score and a count per check, so you see the trend without the file revealing which entries are weak. |
 | Password generator | Random passwords of 12 or more characters that are never weaker than the audit allows. |
-| Auto-lock | The vault locks itself after 5 minutes without a command. |
+| Auto-lock | *Planned, not built yet.* The vault will lock itself after 5 minutes without a command (setting `vault.idle-lock-minutes`). Until then, lock it from the main menu before you leave it. |
 | Safe input | Passwords are typed hidden and shown as `********` until you choose to reveal one. |
 
 ### How the audit scores your vault
@@ -38,7 +38,7 @@ flowchart TD
     DEK -->|"encrypts each field (AES-256-GCM)"| F["Title, URL, username,<br/>password, notes"]
 ```
 
-- The master password unlocks a random data key, and the data key encrypts every field. Changing the master password re-encrypts only the data key, not every entry.
+- The master password unlocks a random data key, and the data key encrypts every field. Changing the master password (*planned, not built yet*) will re-encrypt only the data key, not every entry.
 - Each field gets a fresh random nonce and is tied to its own entry and field, so a ciphertext copied somewhere else fails to decrypt.
 - A wrong master password is detected because the data key fails to decrypt, so no password hash is stored anywhere.
 - Only standard JDK cryptography is used. Nothing is home-made.
@@ -48,7 +48,7 @@ flowchart TD
 The vault protects you against **someone who steals the database file**. It does **not** protect against:
 
 - malware or a keylogger on the computer while the app runs,
-- a guessable master password (the app refuses weak ones by the rules above, but something like `passwordpassword1` still gets through),
+- a guessable master password (the app refuses weak ones by the rules above, but something like `passwordpassword1` still gets through). The app does not limit how often a wrong master password may be tried: each try takes a noticeable moment, and a limit could not stop someone who has copied the file and tries passwords on it with their own program,
 - someone deleting rows, editing the values that are not encrypted (such as dates and categories), or putting back an older copy of the file.
 
 Also good to know:
@@ -57,7 +57,8 @@ Also good to know:
 - The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short and which fields are empty.
 - A revealed password stays in your terminal's scrollback until you clear it.
 - Java cannot reliably wipe text from memory, so clearing keys and passwords from memory is best effort.
-- Changing the master password does not replace the data key. Someone who has an older copy of the file and the old password can still read newer copies.
+- The master password cannot be changed yet; that feature is planned. Until then, the only way to get a new one is to create a new vault and type the entries in again.
+- Once changing the master password is built, it will not replace the data key. Someone who has an older copy of the file and the old password will still be able to read newer copies.
 - **Back up your vault by copying the database file, with the app closed.** Copying it while the app runs can give a broken backup. A forgotten master password cannot be recovered.
 
 ## Architecture
@@ -110,7 +111,14 @@ java -jar target/password-vault.jar
 
 > **Run it in a real terminal**, not in your IDE's run window. Hidden password input needs a real console, which most IDEs don't provide.
 
-The vault file is created at `~/.password-vault/vault.mv.db`. You can change the location with the `vault.db-path` setting, and the auto-lock time with `vault.idle-lock-minutes`.
+The vault file is created at `~/.password-vault/vault.mv.db`. You can change the location with the `vault.db-path` setting. Give it without the `.mv.db` ending, which the database adds itself, and as a full path or one starting with `./` or `~/`. The database refuses a bare name such as `my-vault`, and the app then stops at start-up:
+
+```bash
+# Uses (or creates) /path/to/my-vault.mv.db
+java -jar target/password-vault.jar --vault.db-path=/path/to/my-vault
+```
+
+The app is used through numbered menus. Press **Ctrl+D** at any prompt to lock the vault and quit.
 
 ## Project structure
 

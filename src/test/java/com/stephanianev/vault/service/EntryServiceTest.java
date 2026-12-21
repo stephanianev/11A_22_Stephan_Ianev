@@ -7,15 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.UUID;
-
-import javax.crypto.SecretKey;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +16,6 @@ import com.stephanianev.vault.domain.exception.VaultLockedException;
 import com.stephanianev.vault.domain.model.Category;
 import com.stephanianev.vault.domain.model.EntryDetails;
 import com.stephanianev.vault.domain.model.VaultEntry;
-import com.stephanianev.vault.domain.repository.EntryRepository;
 
 /**
  * Checks that a locked vault blocks every entry operation (CF1), that adding and editing
@@ -63,7 +54,7 @@ class EntryServiceTest {
 
         assertThrows(VaultLockedException.class, () -> serviceAt(ADDED_AT).add(MAIL));
 
-        assertTrue(repository.entries.isEmpty());
+        assertTrue(repository.isEmpty());
     }
 
     // CF1
@@ -87,7 +78,7 @@ class EntryServiceTest {
         assertThrows(VaultLockedException.class,
                 () -> serviceAt(EDITED_AT).edit(added.id(), renamed));
 
-        assertEquals(added, repository.entries.get(added.id()));
+        assertEquals(Optional.of(added), repository.storedEntry(added.id()));
     }
 
     // CF1: deleting needs no key, so this check is easy to lose.
@@ -98,7 +89,7 @@ class EntryServiceTest {
 
         assertThrows(VaultLockedException.class, () -> serviceAt(EDITED_AT).delete(added.id()));
 
-        assertEquals(added, repository.entries.get(added.id()));
+        assertEquals(Optional.of(added), repository.storedEntry(added.id()));
     }
 
     // CF2, CF3
@@ -106,7 +97,7 @@ class EntryServiceTest {
     void addStoresTheReturnedEntryWithAllDatesNow() {
         VaultEntry added = serviceAt(ADDED_AT).add(MAIL);
 
-        assertEquals(added, repository.entries.get(added.id()));
+        assertEquals(Optional.of(added), repository.storedEntry(added.id()));
         assertEquals(MAIL, added.details());
         assertEquals(ADDED_AT_MICROS, added.createdAt());
         assertEquals(ADDED_AT_MICROS, added.updatedAt());
@@ -121,7 +112,7 @@ class EntryServiceTest {
 
         VaultEntry edited = serviceAt(EDITED_AT).edit(added.id(), renamed);
 
-        assertEquals(edited, repository.entries.get(added.id()));
+        assertEquals(Optional.of(edited), repository.storedEntry(added.id()));
         assertEquals(added.id(), edited.id());
         assertEquals(renamed, edited.details());
         assertEquals(ADDED_AT_MICROS, edited.createdAt());
@@ -138,7 +129,7 @@ class EntryServiceTest {
 
         VaultEntry edited = serviceAt(EDITED_AT).edit(added.id(), newPassword);
 
-        assertEquals(edited, repository.entries.get(added.id()));
+        assertEquals(Optional.of(edited), repository.storedEntry(added.id()));
         assertEquals(ADDED_AT_MICROS, edited.createdAt());
         assertEquals(EDITED_AT_MICROS, edited.updatedAt());
         assertEquals(EDITED_AT_MICROS, edited.passwordChangedAt());
@@ -153,45 +144,5 @@ class EntryServiceTest {
     private static EntryDetails withTitle(EntryDetails details, String title) {
         return new EntryDetails(title, details.url(), details.username(), details.password(),
                 details.notes(), details.category());
-    }
-
-    /**
-     * Keeps entries in a map. Like the real repository, it refuses to add an id twice and to
-     * update an id that does not exist.
-     */
-    private static class InMemoryEntryRepository implements EntryRepository {
-
-        private final Map<UUID, VaultEntry> entries = new HashMap<>();
-
-        @Override
-        public void add(VaultEntry entry, SecretKey key) {
-            if (entries.containsKey(entry.id())) {
-                throw new IllegalStateException("Entry already exists");
-            }
-            entries.put(entry.id(), entry);
-        }
-
-        @Override
-        public void update(VaultEntry entry, SecretKey key) {
-            if (!entries.containsKey(entry.id())) {
-                throw new NoSuchElementException("No entry with id " + entry.id());
-            }
-            entries.put(entry.id(), entry);
-        }
-
-        @Override
-        public List<VaultEntry> findAll(SecretKey key) {
-            return new ArrayList<>(entries.values());
-        }
-
-        @Override
-        public Optional<VaultEntry> findById(UUID id, SecretKey key) {
-            return Optional.ofNullable(entries.get(id));
-        }
-
-        @Override
-        public void deleteById(UUID id) {
-            entries.remove(id);
-        }
     }
 }

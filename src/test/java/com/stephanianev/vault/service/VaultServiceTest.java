@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -13,8 +12,6 @@ import org.junit.jupiter.api.Test;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
 import com.stephanianev.vault.domain.exception.VaultLockedException;
 import com.stephanianev.vault.domain.exception.WrongMasterPasswordException;
-import com.stephanianev.vault.domain.model.VaultMeta;
-import com.stephanianev.vault.domain.repository.VaultMetaRepository;
 import com.stephanianev.vault.infrastructure.AesGcmCryptoService;
 import com.stephanianev.vault.infrastructure.Pbkdf2KeyDerivation;
 
@@ -101,24 +98,5 @@ class VaultServiceTest {
 
     private void assertWiped(char[] password) {
         assertArrayEquals(new char[password.length], password);
-    }
-
-    /** Keeps the settings in a field and, like the real one, never replaces them. */
-    private static class InMemoryVaultMetaRepository implements VaultMetaRepository {
-
-        private VaultMeta stored;
-
-        @Override
-        public Optional<VaultMeta> find() {
-            return Optional.ofNullable(stored);
-        }
-
-        @Override
-        public void save(VaultMeta meta) {
-            if (stored != null) {
-                throw new IllegalStateException("A vault already exists");
-            }
-            stored = meta;
-        }
     }
 }
