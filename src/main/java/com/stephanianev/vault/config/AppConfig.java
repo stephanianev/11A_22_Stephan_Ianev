@@ -3,6 +3,7 @@ package com.stephanianev.vault.config;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -13,8 +14,8 @@ import org.springframework.core.io.ClassPathResource;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
 
 /**
- * Creates the domain objects as Spring beans. Domain classes carry no Spring annotations,
- * so Spring cannot find them by itself.
+ * Creates the domain objects and the clock as Spring beans. Domain classes carry no Spring
+ * annotations, so Spring cannot find them by itself.
  */
 @Configuration
 public class AppConfig {
@@ -28,6 +29,17 @@ public class AppConfig {
     @Bean
     public PasswordStrengthRules passwordStrengthRules() {
         return new PasswordStrengthRules(readCommonPasswords());
+    }
+
+    /**
+     * The clock that services read the current time from. Tests pass their own fixed clock
+     * instead, so they can check the dates that get stored.
+     *
+     * @return the system clock in UTC
+     */
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 
     /**

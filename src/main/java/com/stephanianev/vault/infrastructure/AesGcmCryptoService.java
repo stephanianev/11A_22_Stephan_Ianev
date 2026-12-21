@@ -27,7 +27,7 @@ import com.stephanianev.vault.domain.exception.TamperedDataException;
  *   [ nonce: 12 bytes ][ ciphertext: same length as the plaintext ][ tag: 16 bytes ]
  * </pre>
  * So a stored value is always the plaintext length plus 28 bytes. The column sizes in
- * docs/database.md rely on this.
+ * V1__create_schema.sql rely on this.
  */
 @Component
 public class AesGcmCryptoService implements CryptoService {

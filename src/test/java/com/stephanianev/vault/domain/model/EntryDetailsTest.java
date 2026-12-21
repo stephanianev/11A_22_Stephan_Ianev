@@ -12,7 +12,7 @@ class EntryDetailsTest {
 
     private static final Category GENERAL = new Category(Category.GENERAL_ID, "General", 365);
 
-    /** The limits from docs/database.md, written out so that changing one by mistake fails here. */
+    /** The input limits, written out so that changing one by mistake fails here. */
     private static final int FIELD_LIMIT = 500;
     private static final int NOTES_LIMIT = 4_000;
 

@@ -20,7 +20,7 @@ import com.stephanianev.vault.domain.repository.VaultMetaRepository;
 /**
  * Creates, unlocks and locks the vault.
  *
- * <p>There are two keys (design plan 7.2). A random data key encrypts the entries. It is
+ * <p>There are two keys. A random data key encrypts the entries. It is
  * stored only in encrypted ("wrapped") form, and the key that unwraps it is derived from the
  * master password each time. So the master password itself is never stored.
  */
@@ -33,10 +33,10 @@ public class VaultService {
     private static final int SALT_LENGTH_BYTES = 16;
     private static final int DATA_KEY_LENGTH_BYTES = 32;
 
-    /** The version of the encrypted data format, not of the SQL schema (design plan 6.1). */
+    /** The version of the encrypted data format, not of the SQL schema. */
     private static final int DATA_FORMAT_VERSION = 1;
 
-    /** Binds the wrapped data key to its place in the database (design plan 6.2). */
+    /** Binds the wrapped data key to its place in the database. */
     private static final byte[] DATA_KEY_ASSOCIATED_DATA = "vault_meta:dek".getBytes(UTF_8);
 
     private final VaultMetaRepository vaultMetaRepository;

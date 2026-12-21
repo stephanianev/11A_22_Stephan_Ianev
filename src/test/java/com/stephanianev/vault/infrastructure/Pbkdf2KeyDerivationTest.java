@@ -28,11 +28,11 @@ class Pbkdf2KeyDerivationTest {
      */
     private static final int TEST_ITERATIONS = 1_000;
 
-    /** Sizes from docs/database.md: kdf_salt holds a 16-byte salt, the data key is 256 bits. */
+    /** The sizes VaultService uses: a 16-byte salt and a 256-bit data key. */
     private static final int SALT_LENGTH_BYTES = 16;
     private static final int DATA_KEY_LENGTH_BYTES = 32;
 
-    /** The associated data of the wrapped data key (design plan 6.2). */
+    /** The associated data VaultService uses for the wrapped data key. */
     private static final byte[] DATA_KEY_ASSOCIATED_DATA = "vault_meta:dek".getBytes(UTF_8);
 
     private static final String MASTER_PASSWORD = "correct-horse-battery-staple";

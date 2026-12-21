@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The single place that defines what counts as a weak password (design plan 3.2).
+ * The single place that defines what counts as a weak password.
  *
  * <p>A password is weak if it is too short, repeats only a few characters, consists only of
  * digits, is of medium length and uses too few kinds of characters, or is a well-known

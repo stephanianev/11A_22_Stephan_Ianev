@@ -16,9 +16,8 @@ import com.stephanianev.vault.domain.model.VaultEntry;
 /**
  * Converts between a decrypted {@link VaultEntry} and its encrypted {@link EntryEntity} row.
  *
- * <p>Each field is encrypted with the associated data {@code "<entryId>:<fieldName>"}
- * (design plan 6.2), so a ciphertext copied to another entry or another field fails to
- * decrypt.
+ * <p>Each field is encrypted with the associated data {@code "<entryId>:<fieldName>"},
+ * so a ciphertext copied to another entry or another field fails to decrypt.
  */
 @Component
 public class EntryMapper {

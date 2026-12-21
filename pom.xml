@@ -79,7 +79,7 @@
 
     <build>
         <plugins>
-            <!-- Turns on every compiler warning, so they can be fixed (design plan 10). -->
+            <!-- Turns on every compiler warning, so they can be fixed. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

@@ -48,7 +48,7 @@ class AesGcmCryptoServiceTest {
         assertArrayEquals(PASSWORD, decrypted);
     }
 
-    // CF1. Empty optional fields are encrypted too (docs/database.md 4.3).
+    // CF1. Empty optional fields are encrypted too.
     @Test
     void emptyValueIsEncryptedAndDecryptsToEmpty() {
         byte[] empty = new byte[0];
@@ -60,7 +60,7 @@ class AesGcmCryptoServiceTest {
         assertArrayEquals(empty, decrypted);
     }
 
-    // CF1. The column sizes in docs/database.md (D3) rely on exactly 28 extra bytes.
+    // CF1. The column sizes in V1__create_schema.sql rely on exactly 28 extra bytes.
     // 28 is written out instead of using OVERHEAD_BYTES, so the test also fails if that
     // constant is ever changed by mistake.
     @Test
@@ -153,7 +153,7 @@ class AesGcmCryptoServiceTest {
                 () -> cryptoService.decrypt(blob, key, associatedData(entryId, "password")));
     }
 
-    /** Builds the associated data in the format from design plan 6.2: "<entryId>:<fieldName>". */
+    /** Builds the associated data in the format EntryMapper uses: "<entryId>:<fieldName>". */
     private static byte[] associatedData(UUID id, String fieldName) {
         return (id + ":" + fieldName).getBytes(UTF_8);
     }

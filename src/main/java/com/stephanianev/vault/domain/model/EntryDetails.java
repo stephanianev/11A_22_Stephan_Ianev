@@ -5,7 +5,7 @@ package com.stephanianev.vault.domain.model;
  *
  * <p>An optional field that was left out is an empty string, never {@code null}. Empty
  * fields are encrypted like any other, so no column is ever NULL. Their length in the vault
- * file still shows that they are empty (docs/database.md, decision D7).
+ * file still shows that they are empty.
  *
  * @param title    required; a title of only spaces counts as missing
  * @param url      optional
@@ -24,7 +24,7 @@ public record EntryDetails(
 
     /**
      * The longest allowed title, URL, username and password, in characters.
-     * The encrypted columns are sized for these limits (docs/database.md, section 4.3), so
+     * The encrypted columns are sized for these limits (V1__create_schema.sql), so
      * raising one also needs a database migration.
      */
     public static final int MAX_FIELD_LENGTH = 500;

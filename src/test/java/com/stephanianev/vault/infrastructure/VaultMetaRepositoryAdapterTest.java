@@ -37,7 +37,7 @@ import com.stephanianev.vault.domain.model.VaultMeta;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class VaultMetaRepositoryAdapterTest {
 
-    // Sizes from docs/database.md 4.1: a 16-byte salt and a 60-byte wrapped data key.
+    // The sizes VaultService stores: a 16-byte salt and a 60-byte wrapped data key.
     private static final int SALT_LENGTH_BYTES = 16;
     private static final int WRAPPED_DEK_LENGTH_BYTES = 60;
 

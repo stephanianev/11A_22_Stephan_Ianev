@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Runs the real Flyway migrations (V1 and V2) on an empty in-memory H2 database and
- * checks that the database itself enforces the rules from docs/database.md.
+ * checks that the database itself enforces the rules they define.
  *
  * <p>Each test gets its own fresh database, so no test depends on another.
  *
