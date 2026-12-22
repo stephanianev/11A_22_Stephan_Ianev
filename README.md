@@ -57,7 +57,7 @@ Also good to know:
 
 - The file still shows category names and maximum ages, timestamps, the key-derivation settings, audit scores and counts. It never shows titles, usernames, passwords or notes.
 - The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short and which fields are empty.
-- A revealed password stays in your terminal's scrollback until you clear it.
+- When you leave a screen, the app clears it and asks the terminal to clear its scrollback too, so a revealed password is not left behind. Most terminals do this. A terminal that ignores the request keeps its scrollback, and then the password stays there until you clear it yourself.
 - Java cannot reliably wipe text from memory, so clearing keys and passwords from memory is best effort.
 - The master password cannot be changed yet; that feature is planned. Until then, the only way to get a new one is to create a new vault and type the entries in again.
 - Once changing the master password is built, it will not replace the data key. Someone who has an older copy of the file and the old password will still be able to read newer copies.

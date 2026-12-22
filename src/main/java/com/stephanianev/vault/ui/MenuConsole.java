@@ -1,6 +1,7 @@
 package com.stephanianev.vault.ui;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The menus' way to read and print. It wraps a {@link ConsoleIO} and turns the end of the
@@ -77,6 +78,39 @@ class MenuConsole {
             }
             println("Please type a number from 1 to " + max + ", or just press Enter.");
         }
+    }
+
+    /**
+     * Reads a menu choice. Asks again, on the same screen, until the answer is one of
+     * {@code choices}, so the message about a wrong choice is not wiped by a redrawn menu.
+     *
+     * @param choices the answers the menu accepts
+     * @return the chosen answer, without spaces around it
+     * @throws InputEndedException if the input has ended
+     */
+    String readChoice(Set<String> choices) {
+        while (true) {
+            String answer = readLine("Choice: ").strip();
+            if (choices.contains(answer)) {
+                return answer;
+            }
+            println("Please type one of the numbers shown.");
+        }
+    }
+
+    /**
+     * Waits until the user presses Enter, so what was just printed stays readable until the
+     * user moves on.
+     *
+     * @throws InputEndedException if the input has ended
+     */
+    void waitForEnter() {
+        println("");
+        readLine("Press Enter to continue.");
+    }
+
+    void clearScreen() {
+        io.clearScreen();
     }
 
     void println(String text) {

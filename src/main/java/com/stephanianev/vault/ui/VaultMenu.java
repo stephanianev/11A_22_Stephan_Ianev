@@ -48,10 +48,12 @@ class VaultMenu {
             created = tryToCreate();
         }
         console.println("Your vault has been created and is unlocked.");
+        console.waitForEnter();
     }
 
     /**
-     * Asks for the master password until the vault is unlocked.
+     * Asks for the master password until the vault is unlocked. Success prints nothing: the
+     * main menu follows on a cleared screen, which shows that it worked.
      *
      * <p>There is no limit on the number of attempts. Each attempt runs the slow key
      * derivation (about 600,000 PBKDF2 rounds), which already makes guessing by hand
@@ -69,7 +71,6 @@ class VaultMenu {
                 console.println(WRONG_PASSWORD);
             }
         }
-        console.println("The vault is unlocked.");
     }
 
     void lock() {
@@ -78,8 +79,8 @@ class VaultMenu {
     }
 
     /**
-     * Asks for the new password twice and creates the vault if both match and the password
-     * is strong enough.
+     * Asks for the new password and, if it is strong enough, asks for it again. Creates the
+     * vault if both match.
      *
      * @return true if the vault was created
      */
@@ -87,6 +88,12 @@ class VaultMenu {
         char[] password = console.readPassword("New master password: ");
         char[] repeated = null;
         try {
+            // Checked before the second prompt, so a weak password does not have to be
+            // typed twice before the user learns it is not accepted.
+            if (vaultService.isWeakMasterPassword(password)) {
+                console.println(TOO_WEAK);
+                return false;
+            }
             repeated = console.readPassword("Type it again: ");
             if (!Arrays.equals(password, repeated)) {
                 console.println(PASSWORDS_DIFFER);

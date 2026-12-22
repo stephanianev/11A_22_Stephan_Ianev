@@ -28,6 +28,8 @@ class VaultMenuTest {
     private static final String PASSWORD = "correct horse battery staple";
     private static final String OTHER_PASSWORD = "another long passphrase";
     private static final String WEAK_PASSWORD = "short";
+    /** The Enter that answers "Press Enter to continue." */
+    private static final String CONTINUE = "";
 
     private final VaultService vaultService = new VaultService(new InMemoryVaultMetaRepository(),
             new Pbkdf2KeyDerivation(), new AesGcmCryptoService(),
@@ -47,15 +49,30 @@ class VaultMenuTest {
         assertTrue(io.allPasswordsWiped());
     }
 
-    // CF1
+    // CF1: the weak password is rejected before the user is asked to type it again.
     @Test
-    void weakPasswordCreatesNoVault() {
-        io.typeHidden(WEAK_PASSWORD).typeHidden(WEAK_PASSWORD);
+    void weakPasswordIsRejectedBeforeTheSecondPrompt() {
+        io.typeHidden(WEAK_PASSWORD);
 
         assertThrows(InputEndedException.class, menu::create);
 
         assertFalse(vaultService.vaultExists());
-        assertTrue(io.output().contains("too weak"));
+        String output = io.output();
+        assertTrue(output.contains("too weak"));
+        assertFalse(output.contains("Type it again"));
+        assertTrue(io.allPasswordsWiped());
+    }
+
+    // CF1
+    @Test
+    void afterAWeakPasswordAStrongPairCreatesTheVault() {
+        io.typeHidden(WEAK_PASSWORD).typeHidden(PASSWORD).typeHidden(PASSWORD).type(CONTINUE);
+
+        menu.create();
+
+        assertTrue(vaultService.isUnlocked());
+        vaultService.lock();
+        assertDoesNotThrow(() -> vaultService.unlock(PASSWORD.toCharArray()));
         assertTrue(io.allPasswordsWiped());
     }
 
@@ -74,7 +91,7 @@ class VaultMenuTest {
     @Test
     void afterAMismatchTheNextMatchingPairCreatesTheVault() {
         io.typeHidden(PASSWORD).typeHidden(OTHER_PASSWORD)
-                .typeHidden(OTHER_PASSWORD).typeHidden(OTHER_PASSWORD);
+                .typeHidden(OTHER_PASSWORD).typeHidden(OTHER_PASSWORD).type(CONTINUE);
 
         menu.create();
 

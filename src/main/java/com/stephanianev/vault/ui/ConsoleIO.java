@@ -39,4 +39,11 @@ public interface ConsoleIO {
      * @param text the text to print, printed exactly as given
      */
     void println(String text);
+
+    /**
+     * Clears the screen and, where the terminal allows it, its scrollback, and moves the
+     * cursor to the top left. Used so that menu output, revealed passwords included, does not
+     * stay on screen once the user has moved on.
+     */
+    void clearScreen();
 }

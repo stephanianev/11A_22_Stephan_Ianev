@@ -18,6 +18,9 @@ import java.util.List;
  */
 class FakeConsoleIO implements ConsoleIO {
 
+    /** Written to the output where the screen is cleared, so tests can see where it was. */
+    static final String SCREEN_CLEARED = "[screen cleared]";
+
     private record Answer(String text, boolean hidden) {
     }
 
@@ -71,7 +74,15 @@ class FakeConsoleIO implements ConsoleIO {
         output.append(text).append('\n');
     }
 
-    /** Everything the user would see, prompts and visible answers included. */
+    @Override
+    public void clearScreen() {
+        output.append(SCREEN_CLEARED).append('\n');
+    }
+
+    /**
+     * Everything printed so far, prompts and visible answers included. Unlike a real screen,
+     * clearing does not remove anything; it adds {@link #SCREEN_CLEARED} instead.
+     */
     String output() {
         return output.toString();
     }

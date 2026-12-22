@@ -1,5 +1,7 @@
 package com.stephanianev.vault.ui;
 
+import java.util.Set;
+
 import org.springframework.stereotype.Component;
 
 import com.stephanianev.vault.service.AuditService;
@@ -21,6 +23,7 @@ public class ConsoleApp {
     private static final String AUDIT = "2";
     private static final String LOCK = "3";
     private static final String EXIT = "0";
+    private static final Set<String> CHOICES = Set.of(ENTRIES, AUDIT, LOCK, EXIT);
 
     private final VaultService vaultService;
     private final EntryService entryService;
@@ -47,6 +50,7 @@ public class ConsoleApp {
         EntryMenu entryMenu = new EntryMenu(console, entryService, categoryService);
         AuditMenu auditMenu = new AuditMenu(console, auditService);
         try {
+            console.clearScreen();
             if (!vaultService.vaultExists()) {
                 vaultMenu.create();
             }
@@ -57,10 +61,11 @@ public class ConsoleApp {
                 }
                 exitChosen = runMainMenuOnce(console, vaultMenu, entryMenu, auditMenu);
             }
+            // Nothing from the session, such as a list of entries, stays on screen.
+            console.clearScreen();
         } catch (InputEndedException e) {
-            // Ctrl+D leaves the cursor at the end of the prompt, so start a new line before
-            // the goodbye message.
-            console.println("");
+            // Ctrl+D is a normal way to quit, so it ends like Exit.
+            console.clearScreen();
         } finally {
             vaultService.lock();
         }
@@ -68,28 +73,35 @@ public class ConsoleApp {
     }
 
     /**
-     * Shows the main menu and carries out one choice.
+     * Shows the main menu on a cleared screen and carries out one choice.
      *
      * @return true if the user chose to exit
      */
     private boolean runMainMenuOnce(MenuConsole console, VaultMenu vaultMenu,
             EntryMenu entryMenu, AuditMenu auditMenu) {
-        console.println("");
+        console.clearScreen();
         console.println("Main menu");
         console.println("  " + ENTRIES + "  Entries");
         console.println("  " + AUDIT + "  Health audit");
         console.println("  " + LOCK + "  Lock the vault");
         console.println("  " + EXIT + "  Exit");
-        String choice = console.readLine("Choice: ").strip();
+        String choice = console.readChoice(CHOICES);
 
         switch (choice) {
             case ENTRIES -> entryMenu.run();
-            case AUDIT -> auditMenu.run();
-            case LOCK -> vaultMenu.lock();
+            case AUDIT -> {
+                console.clearScreen();
+                auditMenu.run();
+                console.waitForEnter();
+            }
+            case LOCK -> {
+                // No wait here: the master-password prompt follows on the same screen.
+                console.clearScreen();
+                vaultMenu.lock();
+            }
             case EXIT -> {
                 return true;
             }
-            default -> console.println("Please type one of the numbers shown.");
         }
         return false;
     }

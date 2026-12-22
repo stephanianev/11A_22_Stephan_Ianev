@@ -20,6 +20,14 @@ public class TerminalConsoleIO implements ConsoleIO {
     private static final String AS_IS = "%s";
     private static final String AS_IS_LINE = "%s%n";
 
+    /**
+     * ANSI codes, the same ones the Linux {@code clear} command sends: ESC[H moves the cursor
+     * to the top left, ESC[2J clears the screen, and ESC[3J clears the scrollback. The order
+     * matters: some terminals move the cleared screen into the scrollback, so the scrollback
+     * is cleared last. Terminals that do not know ESC[3J ignore it and keep their scrollback.
+     */
+    private static final String CLEAR_SCREEN_CODES = "\033[H\033[2J\033[3J";
+
     private static final String NO_TERMINAL_MESSAGE =
             "No terminal found. Start the app from a real terminal, not from an IDE's run "
                     + "window, so that passwords can be typed hidden.";
@@ -58,6 +66,12 @@ public class TerminalConsoleIO implements ConsoleIO {
         console.format(AS_IS_LINE, text);
         // The JDK's console flushes in format() already, but its documentation does not
         // promise it, so the line is flushed here to make sure it appears at once.
+        console.flush();
+    }
+
+    @Override
+    public void clearScreen() {
+        console.format(AS_IS, CLEAR_SCREEN_CODES);
         console.flush();
     }
 }

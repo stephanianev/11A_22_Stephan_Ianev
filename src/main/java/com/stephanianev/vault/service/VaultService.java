@@ -64,6 +64,18 @@ public class VaultService {
     }
 
     /**
+     * Checks a new master password before the user is asked to type it again. {@link #create}
+     * runs the same check itself, so this one is only for an earlier message.
+     *
+     * @param masterPassword the password to check; it is not changed and not wiped, because
+     *                       the caller still needs it
+     * @return true if the password is too weak for a master password
+     */
+    public boolean isWeakMasterPassword(char[] masterPassword) {
+        return strengthRules.isWeak(masterPassword);
+    }
+
+    /**
      * Creates the vault and leaves it unlocked.
      *
      * @param masterPassword the chosen master password; overwritten with zeros before this

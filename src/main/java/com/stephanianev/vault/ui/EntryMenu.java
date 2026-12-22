@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.stephanianev.vault.domain.exception.TamperedDataException;
 import com.stephanianev.vault.domain.model.EntryDetails;
@@ -17,6 +18,11 @@ import com.stephanianev.vault.service.EntryService;
  *
  * <p>Passwords are shown as ******** everywhere. Only "reveal" in the detail view
  * prints a password, once; the next view hides it again.
+ *
+ * <p>The menu and each action get a cleared screen of their own. An action that has shown
+ * something waits for Enter before the menu comes back, so the result can be read and is
+ * then wiped. Where the user has just pressed Enter to cancel or go back, it does not wait
+ * a second time.
  */
 class EntryMenu {
 
@@ -26,6 +32,7 @@ class EntryMenu {
     private static final String EDIT = "4";
     private static final String DELETE = "5";
     private static final String BACK = "0";
+    private static final Set<String> CHOICES = Set.of(LIST, VIEW, ADD, EDIT, DELETE, BACK);
 
     private static final String MASK = "********";
     private static final String REVEAL = "r";
@@ -58,6 +65,7 @@ class EntryMenu {
                 backChosen = runOnce();
             } catch (TamperedDataException e) {
                 console.println(MenuConsole.DAMAGED_VAULT_FILE);
+                console.waitForEnter();
                 return;
             }
         }
@@ -65,7 +73,7 @@ class EntryMenu {
 
     /** @return true if the user chose to go back */
     private boolean runOnce() {
-        console.println("");
+        console.clearScreen();
         console.println("Entries");
         console.println("  " + LIST + "  List entries");
         console.println("  " + VIEW + "  View an entry");
@@ -73,18 +81,18 @@ class EntryMenu {
         console.println("  " + EDIT + "  Edit an entry");
         console.println("  " + DELETE + "  Delete an entry");
         console.println("  " + BACK + "  Back");
-        String choice = console.readLine("Choice: ").strip();
+        String choice = console.readChoice(CHOICES);
+        if (choice.equals(BACK)) {
+            return true;
+        }
 
+        console.clearScreen();
         switch (choice) {
             case LIST -> list();
             case VIEW -> chooseEntry().ifPresent(this::showDetails);
             case ADD -> add();
             case EDIT -> chooseEntry().ifPresent(this::edit);
             case DELETE -> chooseEntry().ifPresent(this::delete);
-            case BACK -> {
-                return true;
-            }
-            default -> console.println("Please type one of the numbers shown.");
         }
         return false;
     }
@@ -93,9 +101,10 @@ class EntryMenu {
         List<VaultEntry> entries = entryService.findAll();
         if (entries.isEmpty()) {
             console.println("There are no entries yet.");
-            return;
+        } else {
+            printNumbered(entries);
         }
-        printNumbered(entries);
+        console.waitForEnter();
     }
 
     /**
@@ -107,6 +116,7 @@ class EntryMenu {
         List<VaultEntry> entries = entryService.findAll();
         if (entries.isEmpty()) {
             console.println("There are no entries yet.");
+            console.waitForEnter();
             return Optional.empty();
         }
         printNumbered(entries);
@@ -142,8 +152,11 @@ class EntryMenu {
 
         String answer = console.readLine(
                 "Type " + REVEAL + " to reveal the password, or press Enter to go back: ");
+        // Any other answer means "go back", and the user has just pressed a key for it, so
+        // waiting for Enter again would only be in the way.
         if (answer.strip().equalsIgnoreCase(REVEAL)) {
             console.println("Password:         " + details.password());
+            console.waitForEnter();
         }
     }
 
@@ -151,12 +164,14 @@ class EntryMenu {
         EntryDetails details = form.askForNew();
         entryService.add(details);
         console.println("The entry has been added.");
+        console.waitForEnter();
     }
 
     private void edit(VaultEntry entry) {
         EntryDetails changed = form.askForChanges(entry.details());
         entryService.edit(entry.id(), changed);
         console.println("The entry has been saved.");
+        console.waitForEnter();
     }
 
     /** Deletes only after an explicit "y", so a stray Enter never deletes anything. */
@@ -169,6 +184,7 @@ class EntryMenu {
         } else {
             console.println("Nothing was deleted.");
         }
+        console.waitForEnter();
     }
 
     private String format(Instant time) {

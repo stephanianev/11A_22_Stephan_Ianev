@@ -48,6 +48,8 @@ class EntryMenuTest {
     private static final String MENU_BACK = "0";
     private static final String FIRST_ENTRY = "1";
     private static final String KEEP = "";
+    /** The Enter that answers "Press Enter to continue." */
+    private static final String CONTINUE = "";
     private static final String WORK_CATEGORY = "2";
 
     private final InMemoryEntryRepository repository = new InMemoryEntryRepository();
@@ -67,7 +69,7 @@ class EntryMenuTest {
     void listShowsNoPasswords() {
         earlierService.add(BANK);
         earlierService.add(MAIL);
-        io.type(MENU_LIST).type(MENU_BACK);
+        io.type(MENU_LIST).type(CONTINUE).type(MENU_BACK);
 
         menu.run();
 
@@ -93,7 +95,7 @@ class EntryMenuTest {
     @Test
     void revealShowsThePasswordOnceAndTheNextViewHidesItAgain() {
         earlierService.add(BANK);
-        io.type(MENU_VIEW).type(FIRST_ENTRY).type("r")
+        io.type(MENU_VIEW).type(FIRST_ENTRY).type("r").type(CONTINUE)
                 .type(MENU_VIEW).type(FIRST_ENTRY).type(KEEP)
                 .type(MENU_BACK);
 
@@ -102,11 +104,29 @@ class EntryMenuTest {
         assertEquals(1, countOccurrences(io.output(), BANK.password()));
     }
 
+    // CF2: the revealed password must not still be on screen when the menu comes back.
+    @Test
+    void revealedPasswordIsClearedBeforeTheMenuComesBack() {
+        earlierService.add(BANK);
+        io.type(MENU_VIEW).type(FIRST_ENTRY).type("r").type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        String output = io.output();
+        int passwordAt = output.indexOf(BANK.password());
+        int clearedAt = output.indexOf(FakeConsoleIO.SCREEN_CLEARED, passwordAt);
+        int menuAgainAt = output.indexOf("Entries\n", passwordAt);
+        assertTrue(passwordAt >= 0, "the password should have been revealed");
+        assertTrue(menuAgainAt >= 0, "the menu should have come back");
+        assertTrue(clearedAt >= 0 && clearedAt < menuAgainAt,
+                "the screen should be cleared between the password and the menu");
+    }
+
     // CF2: FakeConsoleIO fails the test if the password is read with echo on.
     @Test
     void addReadsThePasswordHiddenAndNeverPrintsIt() {
         io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP).typeHidden("shop-secret-3")
-                .type(KEEP).type(KEEP)
+                .type(KEEP).type(KEEP).type(CONTINUE)
                 .type(MENU_BACK);
 
         menu.run();
@@ -124,7 +144,7 @@ class EntryMenuTest {
         VaultEntry added = earlierService.add(BANK);
         io.type(MENU_EDIT).type(FIRST_ENTRY)
                 .type(KEEP).type(KEEP).type(KEEP).typeHidden(KEEP).type(KEEP).type(KEEP)
-                .type(MENU_BACK);
+                .type(CONTINUE).type(MENU_BACK);
 
         menu.run();
 
@@ -140,7 +160,7 @@ class EntryMenuTest {
         io.type(MENU_EDIT).type(FIRST_ENTRY)
                 .type("Online bank").type("-").type(KEEP).typeHidden(KEEP)
                 .type(WORK_CATEGORY).type(KEEP)
-                .type(MENU_BACK);
+                .type(CONTINUE).type(MENU_BACK);
 
         menu.run();
 
@@ -155,7 +175,7 @@ class EntryMenuTest {
         io.type(MENU_ADD).type(KEEP).type("https://shop.example").type("me")
                 .typeHidden("shop-secret-3").type(KEEP).type(KEEP)
                 .type("Shop").type(KEEP).type(KEEP).typeHidden(KEEP).type(KEEP).type(KEEP)
-                .type(MENU_BACK);
+                .type(CONTINUE).type(MENU_BACK);
 
         menu.run();
 
@@ -169,8 +189,8 @@ class EntryMenuTest {
     @Test
     void deleteWithoutYKeepsTheEntry() {
         VaultEntry added = earlierService.add(BANK);
-        io.type(MENU_DELETE).type(FIRST_ENTRY).type("n")
-                .type(MENU_DELETE).type(FIRST_ENTRY).type(KEEP)
+        io.type(MENU_DELETE).type(FIRST_ENTRY).type("n").type(CONTINUE)
+                .type(MENU_DELETE).type(FIRST_ENTRY).type(KEEP).type(CONTINUE)
                 .type(MENU_BACK);
 
         menu.run();
@@ -182,7 +202,7 @@ class EntryMenuTest {
     @Test
     void deleteWithYDeletesTheEntry() {
         VaultEntry added = earlierService.add(BANK);
-        io.type(MENU_DELETE).type(FIRST_ENTRY).type("y").type(MENU_BACK);
+        io.type(MENU_DELETE).type(FIRST_ENTRY).type("y").type(CONTINUE).type(MENU_BACK);
 
         menu.run();
 
@@ -194,7 +214,7 @@ class EntryMenuTest {
     void damagedVaultFileShowsAMessageInsteadOfCrashing() {
         earlierService.add(BANK);
         repository.simulateDamagedFile();
-        io.type(MENU_LIST);
+        io.type(MENU_LIST).type(CONTINUE);
 
         menu.run();
 
