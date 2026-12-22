@@ -1,16 +1,20 @@
 package com.stephanianev.vault.domain.audit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Set;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Checks the strength rules at their limits (CF1), with a small fixed list of common
- * passwords instead of the bundled one.
+ * passwords instead of the bundled one. The tests of findWeaknesses check that the audit can
+ * say exactly why a password is weak (health audit CF1).
  */
 class PasswordStrengthRulesTest {
 
@@ -47,5 +51,47 @@ class PasswordStrengthRulesTest {
     })
     void passwordsThatAreNotWeak(String password) {
         assertFalse(rules.isWeak(password.toCharArray()));
+    }
+
+    // Health audit CF1: every broken rule is named.
+    @Test
+    void shortDigitsPasswordNamesEveryRuleItBreaks() {
+        List<Weakness> weaknesses = rules.findWeaknesses("12345".toCharArray());
+
+        assertEquals(List.of(Weakness.TOO_SHORT, Weakness.TOO_FEW_DIFFERENT_CHARACTERS,
+                Weakness.ONLY_DIGITS), weaknesses);
+    }
+
+    // Health audit CF1: 12 to 15 characters with two kinds of characters.
+    @Test
+    void mediumLengthPasswordIsNamedForTooFewKinds() {
+        List<Weakness> weaknesses = rules.findWeaknesses("abcdefghijk1".toCharArray());
+
+        assertEquals(List.of(Weakness.TOO_FEW_KINDS_OF_CHARACTERS), weaknesses);
+    }
+
+    // Health audit CF1: 11 characters of two kinds is named only for being short.
+    @Test
+    void shortPasswordIsNamedOnlyForBeingShort() {
+        List<Weakness> weaknesses = rules.findWeaknesses("abcdefghij1".toCharArray());
+
+        assertEquals(List.of(Weakness.TOO_SHORT), weaknesses);
+    }
+
+    // Health audit CF1: an empty password is not "only digits".
+    @Test
+    void emptyPasswordIsNotNamedAsOnlyDigits() {
+        List<Weakness> weaknesses = rules.findWeaknesses(new char[0]);
+
+        assertEquals(List.of(Weakness.TOO_SHORT, Weakness.TOO_FEW_DIFFERENT_CHARACTERS),
+                weaknesses);
+    }
+
+    // Health audit CF1
+    @Test
+    void commonPasswordIsNamedAsCommon() {
+        List<Weakness> weaknesses = rules.findWeaknesses("CorrectHorseBattery".toCharArray());
+
+        assertEquals(List.of(Weakness.COMMON), weaknesses);
     }
 }

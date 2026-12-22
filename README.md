@@ -29,6 +29,8 @@ The built-in health auditor checks every stored password for weakness, reuse, ag
 
 Each entry starts at 100 and loses points for its findings, never going below 0. The vault score is the average over all entries. The report also shows how many entries have at least one High finding, so one serious problem can't hide behind a good average.
 
+For a weak password, the report says exactly why it was judged weak by naming every rule it breaks, for example "shorter than 12 characters, only digits".
+
 ## How your data is protected
 
 ```mermaid

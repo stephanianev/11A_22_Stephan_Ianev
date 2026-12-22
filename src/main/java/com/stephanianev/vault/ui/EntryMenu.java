@@ -31,9 +31,6 @@ class EntryMenu {
     private static final String REVEAL = "r";
     private static final String CONFIRM_DELETE = "y";
 
-    private static final String DAMAGED = "An entry could not be decrypted: the vault file is "
-            + "damaged or was changed outside the app. Restore it from a backup.";
-
     /** Shows dates in the computer's own time zone, to the minute. */
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
@@ -60,7 +57,7 @@ class EntryMenu {
             try {
                 backChosen = runOnce();
             } catch (TamperedDataException e) {
-                console.println(DAMAGED);
+                console.println(MenuConsole.DAMAGED_VAULT_FILE);
                 return;
             }
         }

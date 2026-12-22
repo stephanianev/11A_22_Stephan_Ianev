@@ -1,6 +1,8 @@
 package com.stephanianev.vault.domain.audit;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -19,14 +21,16 @@ public class PasswordStrengthRules {
     /** Anything shorter is always weak. */
     public static final int MIN_LENGTH = 12;
 
+    // The limits below are package-private so that Weakness can name them in its texts.
+
     /** Fewer different characters are weak at any length, for example "1111111111111111". */
-    private static final int MIN_DIFFERENT_CHARACTERS = 6;
+    static final int MIN_DIFFERENT_CHARACTERS = 6;
 
     /** From this length on, the number of character classes no longer matters. */
-    private static final int LONG_PASSWORD_LENGTH = 16;
+    static final int LONG_PASSWORD_LENGTH = 16;
 
     /** How many of the four character classes a password of medium length needs. */
-    private static final int MIN_CHARACTER_CLASSES = 3;
+    static final int MIN_CHARACTER_CLASSES = 3;
 
     /** In lowercase, so letter case is ignored when comparing. */
     private final Set<String> commonPasswords;
@@ -52,18 +56,39 @@ public class PasswordStrengthRules {
      * @return true if the password is weak
      */
     public boolean isWeak(char[] password) {
-        if (password.length < MIN_LENGTH) {
-            return true;
+        return !findWeaknesses(password).isEmpty();
+    }
+
+    /**
+     * Lists every rule the password breaks, so the user can be told exactly why it is weak.
+     *
+     * <p>The rule about kinds of characters is only named for passwords of medium length
+     * (12 to 15 characters). A shorter password is already named as too short, and a second
+     * rule about its length would only confuse.
+     *
+     * @param password the password to check; it is not changed
+     * @return the broken rules in a fixed order, or an empty list if the password is not weak
+     */
+    public List<Weakness> findWeaknesses(char[] password) {
+        List<Weakness> weaknesses = new ArrayList<>();
+        boolean tooShort = password.length < MIN_LENGTH;
+        if (tooShort) {
+            weaknesses.add(Weakness.TOO_SHORT);
         }
-        if (countDifferentCharacters(password) < MIN_DIFFERENT_CHARACTERS
-                || hasOnlyDigits(password)) {
-            return true;
+        if (countDifferentCharacters(password) < MIN_DIFFERENT_CHARACTERS) {
+            weaknesses.add(Weakness.TOO_FEW_DIFFERENT_CHARACTERS);
         }
-        if (password.length < LONG_PASSWORD_LENGTH
-                && countCharacterClasses(password) < MIN_CHARACTER_CLASSES) {
-            return true;
+        if (hasOnlyDigits(password)) {
+            weaknesses.add(Weakness.ONLY_DIGITS);
         }
-        return isCommon(password);
+        boolean mediumLength = !tooShort && password.length < LONG_PASSWORD_LENGTH;
+        if (mediumLength && countCharacterClasses(password) < MIN_CHARACTER_CLASSES) {
+            weaknesses.add(Weakness.TOO_FEW_KINDS_OF_CHARACTERS);
+        }
+        if (isCommon(password)) {
+            weaknesses.add(Weakness.COMMON);
+        }
+        return weaknesses;
     }
 
     /** Ignores letter case, so "AaAa" has one different character. */
@@ -75,7 +100,11 @@ public class PasswordStrengthRules {
         return differentCharacters.size();
     }
 
+    /** An empty password has no digits, so it is not "only digits". */
     private boolean hasOnlyDigits(char[] password) {
+        if (password.length == 0) {
+            return false;
+        }
         for (char character : password) {
             if (!Character.isDigit(character)) {
                 return false;

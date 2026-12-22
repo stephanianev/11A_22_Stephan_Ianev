@@ -12,6 +12,10 @@ import java.util.Optional;
  */
 class MenuConsole {
 
+    /** Shown by every menu that reads entries when one cannot be decrypted. */
+    static final String DAMAGED_VAULT_FILE = "An entry could not be decrypted: the vault file "
+            + "is damaged or was changed outside the app. Restore it from a backup.";
+
     private final ConsoleIO io;
 
     MenuConsole(ConsoleIO io) {

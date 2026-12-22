@@ -9,9 +9,15 @@ import java.util.stream.Collectors;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 
+import com.stephanianev.vault.domain.audit.AuditScorer;
+import com.stephanianev.vault.domain.audit.OldPasswordCheck;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
+import com.stephanianev.vault.domain.audit.ReusedPasswordCheck;
+import com.stephanianev.vault.domain.audit.UsernameInPasswordCheck;
+import com.stephanianev.vault.domain.audit.WeakPasswordCheck;
 
 /**
  * Creates the domain objects and the clock as Spring beans. Domain classes carry no Spring
@@ -29,6 +35,39 @@ public class AppConfig {
     @Bean
     public PasswordStrengthRules passwordStrengthRules() {
         return new PasswordStrengthRules(readCommonPasswords());
+    }
+
+    // The four audit checks. Spring hands every PasswordCheck bean to AuditService as a
+    // list, so a new check needs only its class and one method here. @Order fixes the
+    // order of that list, which is the order an entry's findings are shown in.
+
+    @Bean
+    @Order(1)
+    public WeakPasswordCheck weakPasswordCheck(PasswordStrengthRules rules) {
+        return new WeakPasswordCheck(rules);
+    }
+
+    @Bean
+    @Order(2)
+    public ReusedPasswordCheck reusedPasswordCheck() {
+        return new ReusedPasswordCheck();
+    }
+
+    @Bean
+    @Order(3)
+    public OldPasswordCheck oldPasswordCheck() {
+        return new OldPasswordCheck();
+    }
+
+    @Bean
+    @Order(4)
+    public UsernameInPasswordCheck usernameInPasswordCheck() {
+        return new UsernameInPasswordCheck();
+    }
+
+    @Bean
+    public AuditScorer auditScorer() {
+        return new AuditScorer();
     }
 
     /**
