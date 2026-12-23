@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.stephanianev.vault.domain.audit.AuditScorer;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
+import com.stephanianev.vault.domain.generator.PasswordGenerator;
 import com.stephanianev.vault.infrastructure.AesGcmCryptoService;
 import com.stephanianev.vault.infrastructure.Pbkdf2KeyDerivation;
 import com.stephanianev.vault.service.AuditService;
@@ -21,14 +22,15 @@ import com.stephanianev.vault.service.InMemoryCategoryRepository;
 import com.stephanianev.vault.service.InMemoryEntryRepository;
 import com.stephanianev.vault.service.InMemoryVaultMetaRepository;
 import com.stephanianev.vault.service.KeySession;
+import com.stephanianev.vault.service.PasswordGeneratorService;
 import com.stephanianev.vault.service.VaultService;
 
 /**
  * Checks that leaving the app, by Exit or by Ctrl+D, clears the screen before the goodbye
  * line and locks the vault (CF2), so nothing from the session is left on screen.
  *
- * <p>Uses the real services with in-memory repositories. The audit is never run here, so it
- * gets no checks.
+ * <p>Uses the real services with in-memory repositories. The audit and the generator are
+ * never run here; the audit gets no checks.
  */
 class ConsoleAppTest {
 
@@ -37,14 +39,15 @@ class ConsoleAppTest {
     private static final String GOODBYE = "The vault is locked. Goodbye.";
 
     private final KeySession keySession = new KeySession();
+    private final PasswordStrengthRules rules = new PasswordStrengthRules(Set.of());
     private final VaultService vaultService = new VaultService(new InMemoryVaultMetaRepository(),
-            new Pbkdf2KeyDerivation(), new AesGcmCryptoService(),
-            new PasswordStrengthRules(Set.of()), keySession);
+            new Pbkdf2KeyDerivation(), new AesGcmCryptoService(), rules, keySession);
     private final EntryService entryService =
             new EntryService(new InMemoryEntryRepository(), keySession, Clock.systemUTC());
     private final ConsoleApp app = new ConsoleApp(vaultService, entryService,
             new CategoryService(new InMemoryCategoryRepository()),
-            new AuditService(entryService, List.of(), new AuditScorer(), Clock.systemUTC()));
+            new AuditService(entryService, List.of(), new AuditScorer(), Clock.systemUTC()),
+            new PasswordGeneratorService(rules, new PasswordGenerator(rules)));
     private final FakeConsoleIO io = new FakeConsoleIO();
 
     @BeforeEach

@@ -18,6 +18,7 @@ import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
 import com.stephanianev.vault.domain.audit.ReusedPasswordCheck;
 import com.stephanianev.vault.domain.audit.UsernameInPasswordCheck;
 import com.stephanianev.vault.domain.audit.WeakPasswordCheck;
+import com.stephanianev.vault.domain.generator.PasswordGenerator;
 
 /**
  * Creates the domain objects and the clock as Spring beans. Domain classes carry no Spring
@@ -68,6 +69,15 @@ public class AppConfig {
     @Bean
     public AuditScorer auditScorer() {
         return new AuditScorer();
+    }
+
+    /**
+     * @return the generator, with the same strength rules as the audit, so it never makes a
+     *         password the audit would call weak
+     */
+    @Bean
+    public PasswordGenerator passwordGenerator(PasswordStrengthRules rules) {
+        return new PasswordGenerator(rules);
     }
 
     /**

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import com.stephanianev.vault.service.AuditService;
 import com.stephanianev.vault.service.CategoryService;
 import com.stephanianev.vault.service.EntryService;
+import com.stephanianev.vault.service.PasswordGeneratorService;
 import com.stephanianev.vault.service.VaultService;
 
 /**
@@ -29,13 +30,17 @@ public class ConsoleApp {
     private final EntryService entryService;
     private final CategoryService categoryService;
     private final AuditService auditService;
+    private final PasswordGeneratorService generatorService;
 
+    /** Spring passes in every service the menus need. */
     public ConsoleApp(VaultService vaultService, EntryService entryService,
-            CategoryService categoryService, AuditService auditService) {
+            CategoryService categoryService, AuditService auditService,
+            PasswordGeneratorService generatorService) {
         this.vaultService = vaultService;
         this.entryService = entryService;
         this.categoryService = categoryService;
         this.auditService = auditService;
+        this.generatorService = generatorService;
     }
 
     /**
@@ -47,7 +52,8 @@ public class ConsoleApp {
     public void run(ConsoleIO io) {
         MenuConsole console = new MenuConsole(io);
         VaultMenu vaultMenu = new VaultMenu(console, vaultService);
-        EntryMenu entryMenu = new EntryMenu(console, entryService, categoryService);
+        EntryMenu entryMenu =
+                new EntryMenu(console, entryService, categoryService, generatorService);
         AuditMenu auditMenu = new AuditMenu(console, auditService);
         try {
             console.clearScreen();

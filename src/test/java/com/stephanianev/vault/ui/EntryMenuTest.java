@@ -2,6 +2,7 @@ package com.stephanianev.vault.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -9,10 +10,14 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
+import com.stephanianev.vault.domain.generator.PasswordGenerator;
+import com.stephanianev.vault.domain.generator.PasswordPolicy;
 import com.stephanianev.vault.domain.model.EntryDetails;
 import com.stephanianev.vault.domain.model.VaultEntry;
 import com.stephanianev.vault.service.CategoryService;
@@ -20,10 +25,13 @@ import com.stephanianev.vault.service.EntryService;
 import com.stephanianev.vault.service.InMemoryCategoryRepository;
 import com.stephanianev.vault.service.InMemoryEntryRepository;
 import com.stephanianev.vault.service.KeySession;
+import com.stephanianev.vault.service.PasswordGeneratorService;
 
 /**
  * Checks that passwords stay hidden (CF2), that editing and deleting lose nothing by accident
- * (CF3), and that a damaged vault file gives a message instead of a crash (CF4).
+ * (CF3), and that a damaged vault file gives a message instead of a crash (CF4). The generator
+ * tests check that a generated password is saved but never printed (generator CF4), and that
+ * editing asks before a generated password replaces the saved one (replace confirmation).
  *
  * <p>Uses the real services with in-memory repositories. Entries are added at one time and
  * the menu works at a later one, so the tests can tell whether a date was moved.
@@ -50,14 +58,24 @@ class EntryMenuTest {
     private static final String KEEP = "";
     /** The Enter that answers "Press Enter to continue." */
     private static final String CONTINUE = "";
+    /** The Enter that answers "Generate a new password?" with "no, I type it myself". */
+    private static final String TYPE_IT_MYSELF = "";
+    private static final String GENERATE = "g";
+    private static final String NO = "n";
+    /** Answers "This replaces the saved password ..." with "yes, replace it". */
+    private static final String REPLACE = "y";
+    /** The Enter that answers "This replaces the saved password ..." with "keep it". */
+    private static final String KEEP_SAVED = "";
     private static final String WORK_CATEGORY = "2";
 
     private final InMemoryEntryRepository repository = new InMemoryEntryRepository();
     private final KeySession keySession = new KeySession();
     private final EntryService earlierService = serviceAt(ADDED_AT);
+    private final PasswordStrengthRules rules = new PasswordStrengthRules(Set.of());
     private final FakeConsoleIO io = new FakeConsoleIO();
     private final EntryMenu menu = new EntryMenu(new MenuConsole(io), serviceAt(MENU_TIME),
-            new CategoryService(new InMemoryCategoryRepository()));
+            new CategoryService(new InMemoryCategoryRepository()),
+            new PasswordGeneratorService(rules, new PasswordGenerator(rules)));
 
     @BeforeEach
     void unlock() {
@@ -125,7 +143,8 @@ class EntryMenuTest {
     // CF2: FakeConsoleIO fails the test if the password is read with echo on.
     @Test
     void addReadsThePasswordHiddenAndNeverPrintsIt() {
-        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP).typeHidden("shop-secret-3")
+        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden("shop-secret-3")
                 .type(KEEP).type(KEEP).type(CONTINUE)
                 .type(MENU_BACK);
 
@@ -143,7 +162,9 @@ class EntryMenuTest {
     void editWithOnlyEnterKeepsEveryValueAndThePasswordDate() {
         VaultEntry added = earlierService.add(BANK);
         io.type(MENU_EDIT).type(FIRST_ENTRY)
-                .type(KEEP).type(KEEP).type(KEEP).typeHidden(KEEP).type(KEEP).type(KEEP)
+                .type(KEEP).type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden(KEEP)
+                .type(KEEP).type(KEEP)
                 .type(CONTINUE).type(MENU_BACK);
 
         menu.run();
@@ -158,7 +179,7 @@ class EntryMenuTest {
     void editChangesOnlyWhatIsTyped() {
         earlierService.add(BANK);
         io.type(MENU_EDIT).type(FIRST_ENTRY)
-                .type("Online bank").type("-").type(KEEP).typeHidden(KEEP)
+                .type("Online bank").type("-").type(KEEP).type(TYPE_IT_MYSELF).typeHidden(KEEP)
                 .type(WORK_CATEGORY).type(KEEP)
                 .type(CONTINUE).type(MENU_BACK);
 
@@ -173,8 +194,9 @@ class EntryMenuTest {
     @Test
     void rejectedFormKeepsTheTypedValues() {
         io.type(MENU_ADD).type(KEEP).type("https://shop.example").type("me")
-                .typeHidden("shop-secret-3").type(KEEP).type(KEEP)
-                .type("Shop").type(KEEP).type(KEEP).typeHidden(KEEP).type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden("shop-secret-3").type(KEEP).type(KEEP)
+                .type("Shop").type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden(KEEP).type(KEEP).type(KEEP)
                 .type(CONTINUE).type(MENU_BACK);
 
         menu.run();
@@ -222,6 +244,79 @@ class EntryMenuTest {
         assertTrue(output.contains("damaged"));
         assertFalse(output.contains("Exception"));
         assertFalse(output.contains(BANK.password()));
+    }
+
+    // Generator CF4: FakeConsoleIO records everything printed, so the password would show up.
+    @Test
+    void generatedPasswordIsSavedButNeverPrinted() {
+        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP).type(GENERATE);
+        typeGeneratorDefaults();
+        io.type(KEEP).type(KEEP).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        String stored = onlyStoredEntry().details().password();
+        assertEquals(PasswordPolicy.DEFAULT_LENGTH, stored.length());
+        assertFalse(rules.isWeak(stored.toCharArray()));
+        assertFalse(io.output().contains(stored));
+    }
+
+    // Generator CF4: 12 lowercase letters are weak, so the settings are asked again.
+    @Test
+    void rejectedGeneratorSettingsShowTheReasonAndAreAskedAgain() {
+        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP).type(GENERATE)
+                .type("12").type(KEEP).type(NO).type(NO).type(NO);
+        typeGeneratorDefaults();
+        io.type(KEEP).type(KEEP).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertTrue(io.output().contains("would give weak passwords"));
+        String stored = onlyStoredEntry().details().password();
+        assertEquals(PasswordPolicy.DEFAULT_LENGTH, stored.length());
+    }
+
+    // Replace confirmation CF1: the saved password and its date survive a declined "g".
+    @Test
+    void editWithGenerateButNoConfirmationKeepsTheSavedPassword() {
+        VaultEntry added = earlierService.add(BANK);
+        io.type(MENU_EDIT).type(FIRST_ENTRY)
+                .type(KEEP).type(KEEP).type(KEEP)
+                .type(GENERATE).type(KEEP_SAVED).typeHidden(KEEP)
+                .type(KEEP).type(KEEP)
+                .type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertTrue(io.output().contains("cannot be recovered"));
+        VaultEntry stored = onlyStoredEntry();
+        assertEquals(BANK, stored.details());
+        assertEquals(added.passwordChangedAt(), stored.passwordChangedAt());
+    }
+
+    // Replace confirmation CF2: "y" lets the generator replace the saved password.
+    @Test
+    void editWithGenerateAndConfirmationSavesANewHiddenPassword() {
+        earlierService.add(BANK);
+        io.type(MENU_EDIT).type(FIRST_ENTRY)
+                .type(KEEP).type(KEEP).type(KEEP)
+                .type(GENERATE).type(REPLACE);
+        typeGeneratorDefaults();
+        io.type(KEEP).type(KEEP).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        VaultEntry stored = onlyStoredEntry();
+        String password = stored.details().password();
+        assertNotEquals(BANK.password(), password);
+        assertEquals(PasswordPolicy.DEFAULT_LENGTH, password.length());
+        assertEquals(MENU_TIME, stored.passwordChangedAt());
+        assertFalse(io.output().contains(password));
+    }
+
+    /** Enter for the length and for each of the four character sets. */
+    private void typeGeneratorDefaults() {
+        io.type(KEEP).type(KEEP).type(KEEP).type(KEEP).type(KEEP);
     }
 
     private EntryService serviceAt(Instant time) {

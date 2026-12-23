@@ -71,8 +71,7 @@ public class PasswordStrengthRules {
      */
     public List<Weakness> findWeaknesses(char[] password) {
         List<Weakness> weaknesses = new ArrayList<>();
-        boolean tooShort = password.length < MIN_LENGTH;
-        if (tooShort) {
+        if (isTooShort(password.length)) {
             weaknesses.add(Weakness.TOO_SHORT);
         }
         if (countDifferentCharacters(password) < MIN_DIFFERENT_CHARACTERS) {
@@ -81,14 +80,55 @@ public class PasswordStrengthRules {
         if (hasOnlyDigits(password)) {
             weaknesses.add(Weakness.ONLY_DIGITS);
         }
-        boolean mediumLength = !tooShort && password.length < LONG_PASSWORD_LENGTH;
-        if (mediumLength && countCharacterClasses(password) < MIN_CHARACTER_CLASSES) {
+        if (hasTooFewKinds(password.length, countCharacterClasses(password))) {
             weaknesses.add(Weakness.TOO_FEW_KINDS_OF_CHARACTERS);
         }
         if (isCommon(password)) {
             weaknesses.add(Weakness.COMMON);
         }
         return weaknesses;
+    }
+
+    /**
+     * Lists the rules that every password made with these generator settings would break,
+     * before any password is made. It uses the same limits as {@link #findWeaknesses}, so a
+     * setting is weak exactly when the passwords it gives would be.
+     *
+     * <p>Only the rules about length and kinds of characters are checked here. The other two
+     * (too few different characters, a common password) depend on which characters are
+     * drawn, so the generator checks every password it makes with {@link #isWeak} as well.
+     *
+     * @param length           the length of the passwords
+     * @param characterClasses how many of the four character classes every password contains
+     * @param onlyDigits       true if digits are the only character class
+     * @return the broken rules in the same order as {@link #findWeaknesses}, or an empty list
+     */
+    public List<Weakness> findPolicyWeaknesses(int length, int characterClasses,
+            boolean onlyDigits) {
+        List<Weakness> weaknesses = new ArrayList<>();
+        if (isTooShort(length)) {
+            weaknesses.add(Weakness.TOO_SHORT);
+        }
+        if (onlyDigits) {
+            weaknesses.add(Weakness.ONLY_DIGITS);
+        }
+        if (hasTooFewKinds(length, characterClasses)) {
+            weaknesses.add(Weakness.TOO_FEW_KINDS_OF_CHARACTERS);
+        }
+        return weaknesses;
+    }
+
+    private boolean isTooShort(int length) {
+        return length < MIN_LENGTH;
+    }
+
+    /**
+     * Only passwords of medium length need several kinds of characters: a short one is
+     * already too short, and a long one is fine with one kind, like a passphrase.
+     */
+    private boolean hasTooFewKinds(int length, int characterClasses) {
+        boolean mediumLength = !isTooShort(length) && length < LONG_PASSWORD_LENGTH;
+        return mediumLength && characterClasses < MIN_CHARACTER_CLASSES;
     }
 
     /** Ignores letter case, so "AaAa" has one different character. */

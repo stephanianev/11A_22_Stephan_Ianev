@@ -12,6 +12,7 @@ import com.stephanianev.vault.domain.model.EntryDetails;
 import com.stephanianev.vault.domain.model.VaultEntry;
 import com.stephanianev.vault.service.CategoryService;
 import com.stephanianev.vault.service.EntryService;
+import com.stephanianev.vault.service.PasswordGeneratorService;
 
 /**
  * Lets the user list, view, add, edit and delete entries.
@@ -46,10 +47,11 @@ class EntryMenu {
     private final EntryService entryService;
     private final EntryForm form;
 
-    EntryMenu(MenuConsole console, EntryService entryService, CategoryService categoryService) {
+    EntryMenu(MenuConsole console, EntryService entryService, CategoryService categoryService,
+            PasswordGeneratorService generatorService) {
         this.console = console;
         this.entryService = entryService;
-        this.form = new EntryForm(console, categoryService);
+        this.form = new EntryForm(console, categoryService, generatorService);
     }
 
     /**

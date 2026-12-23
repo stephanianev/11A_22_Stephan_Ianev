@@ -122,6 +122,8 @@ java -jar target/password-vault.jar --vault.db-path=/path/to/my-vault
 
 The app is used through numbered menus. Press **Ctrl+D** at any prompt to lock the vault and quit.
 
+When you add or edit an entry, type **g** at "Generate a new password?" to let the app make one. Pressing Enter at each question gives 20 characters from all four kinds (lowercase, uppercase, digits, symbols). The new password is saved without being shown; use "reveal" in the entry's details to see it. When editing, the app first asks you to type **y** to confirm, because the saved password is replaced for good; reveal it first if the website still needs it to change your password.
+
 ## Project structure
 
 ```text
