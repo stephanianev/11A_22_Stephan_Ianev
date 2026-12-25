@@ -2,7 +2,7 @@
 
 A single-user console app that keeps your passwords in an **encrypted local vault** and tells you **how healthy they are**.
 
-The built-in health auditor checks every stored password for weakness, reuse, age and obvious patterns. It turns the result into a **score from 0 to 100** and keeps a history, so you can watch the score go up as you fix things.
+The built-in health auditor checks every stored password for weakness, reuse, age and obvious patterns. It turns the result into a **score from 0 to 100** that goes up as you fix things. A history of past scores is planned.
 
 > **Status:** in development. The code is being built over four weeks. The steps under [Build and run](#build-and-run) describe how the finished app will work.
 
@@ -11,25 +11,43 @@ The built-in health auditor checks every stored password for weakness, reuse, ag
 | Feature | What it does |
 | --- | --- |
 | Encrypted vault | One master password protects everything. Every field you type into an entry is encrypted with AES-256-GCM and checked for tampering. |
-| Entries and categories | Add, view, edit, delete and search entries. Each entry belongs to a category (General, Work, Finance, or your own), and each category sets how old a password may get. |
-| Health audit | Four checks (weak, reused, old, username inside the password) produce a 0 to 100 score and a list of what to fix. |
-| Audit history | Each audit saves only its score and a count per check, so you see the trend without the file revealing which entries are weak. |
-| Password generator | Random passwords of 12 or more characters that are never weaker than the audit allows. |
+| Entries and categories | Add, view, edit and delete entries. Each entry belongs to a category (General, Work or Finance), and each category sets how old a password may get. *Planned, not built yet:* searching entries and adding your own categories. |
+| Health audit | Five checks (weak, reused, similar, old, username inside the password) produce a 0 to 100 score and a list of what to fix, worst entry first. |
+| Audit history | *Planned, not built yet.* Each audit will save only its score and a count per check, so you see the trend without the file revealing which entries are weak. Until then, nothing about an audit is saved. |
+| Password generator | Random passwords of 12 or more characters that never break a rule of the weak-password check. |
 | Auto-lock | *Planned, not built yet.* The vault will lock itself after 5 minutes without a command (setting `vault.idle-lock-minutes`). Until then, lock it from the main menu before you leave it. |
 | Safe input | Passwords are typed hidden and shown as `********` until you choose to reveal one. |
 
 ### How the audit scores your vault
 
-| Check | Flags a password that… | Severity |
+| Check | Flags a password that… | Points lost | Severity |
+| --- | --- | --- | --- |
+| Weak password | breaks a rule or is easy to guess (see below) | 100 − strength, and at least 35 if it breaks a rule | High if it breaks a rule or its strength is under 70, otherwise Medium |
+| Reused password | is used on more than one entry | 30 for one other entry, 40 for two, 50 for three or more | High |
+| Similar password | differs from another entry's password only in capitals or in what follows its last letter, such as `Falcon#2023` and `falcon#2024!` | 20 | Medium |
+| Old password | is older than its category allows | 10, or 20 if it is more than twice as old as allowed | Medium |
+| Username in password | contains the entry's username or title | 15 | Medium |
+
+Each entry starts at 100 and loses the points of its findings, never going below 0. The vault score is the average over all entries. The report lists the entries from the lowest score up and shows what each finding costs. It also shows how many entries have at least one High finding, so one serious problem can't hide behind a good average.
+
+**The rules.** A password breaks a rule if it is on a list of common passwords, is shorter than 12 characters, has fewer than 6 different characters, is only digits, or is 12 to 15 characters with fewer than 3 kinds of characters.
+
+**The strength** is an estimate of how many guesses the password would take, counted in bits: each extra bit doubles the guesses. The audit reads the password from left to right, looks for predictable pieces and adds up their bits. 70 bits or more is a strength of 100.
+
+| Piece | Example | Bits |
 | --- | --- | --- |
-| Weak password | is on a list of common passwords, is shorter than 12 characters, has fewer than 6 different characters, is only digits, or is 12 to 15 characters with fewer than 3 kinds of characters | High (−35) |
-| Reused password | is used on more than one entry | High (−35) |
-| Old password | is older than its category allows | Medium (−15) |
-| Username in password | contains the entry's username or title | Medium (−15) |
+| Common word, also with swapped characters (a=@, o=0, i=1, e=3, s=$ or 5) | `dragon`, `P@ssw0rd` | 10, or 11 with capitals or swaps |
+| Repeated character or sequence, 3 or longer | `aaaa`, `abcd`, `4321` | one ordinary character + log2(length) |
+| Neighbouring keys, 4 or longer | `qwerty` | one ordinary character + log2(length) |
+| Year from 1900 to 2099 | `2024` | 7 |
+| A part of 4 or more characters that already appeared, also with other capitals or swapped characters | the second half of `Kolibri7Kolibri7` | 1 |
+| Any other character | `k` | log2(number of characters to choose from), for example 4.7 with only lowercase letters and 6.6 with all four kinds |
 
-Each entry starts at 100 and loses points for its findings, never going below 0. The vault score is the average over all entries. The report also shows how many entries have at least one High finding, so one serious problem can't hide behind a good average.
+For example, `P@ssw0rd2024` breaks no rule, but it is only a common word (11 bits) and a year (7 bits). Its 18 bits give a strength of 26, so it costs 74 points.
 
-For a weak password, the report says exactly why it was judged weak by naming every rule it breaks, for example "shorter than 12 characters, only digits".
+For a weak password, the report names every broken rule and every kind of predictable piece, for example "shorter than 12 characters, contains a year". It never shows the piece itself.
+
+The strength is only an estimate. A word that is not on the bundled list of 1,000 counts as random letters, so a passphrase such as `correct horse battery staple` is rated higher than it deserves. A generated password of only 12 to 16 characters can also contain a predictable piece by chance and lose points for it.
 
 ## How your data is protected
 
@@ -50,12 +68,12 @@ flowchart TD
 The vault protects you against **someone who steals the database file**. It does **not** protect against:
 
 - malware or a keylogger on the computer while the app runs,
-- a guessable master password (the app refuses weak ones by the rules above, but something like `passwordpassword1` still gets through). The app does not limit how often a wrong master password may be tried: each try takes a noticeable moment, and a limit could not stop someone who has copied the file and tries passwords on it with their own program,
+- a guessable master password (the app refuses one that breaks a rule of the weak-password check, but it does not use the strength estimate, so something like `passwordpassword1` still gets through). The app does not limit how often a wrong master password may be tried: each try takes a noticeable moment, and a limit could not stop someone who has copied the file and tries passwords on it with their own program,
 - someone deleting rows, editing the values that are not encrypted (such as dates and categories), or putting back an older copy of the file.
 
 Also good to know:
 
-- The file still shows category names and maximum ages, timestamps, the key-derivation settings, audit scores and counts. It never shows titles, usernames, passwords or notes.
+- The file still shows category names and maximum ages, timestamps and the key-derivation settings, and once the audit history is built also audit scores and counts. It never shows titles, usernames, passwords or notes.
 - The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short and which fields are empty.
 - When you leave a screen, the app clears it and asks the terminal to clear its scrollback too, so a revealed password is not left behind. Most terminals do this. A terminal that ignores the request keeps its scrollback, and then the password stays there until you clear it yourself.
 - Java cannot reliably wipe text from memory, so clearing keys and passwords from memory is best effort.
@@ -83,7 +101,7 @@ flowchart TD
 
 | Pattern | Problem it solves | Where |
 | --- | --- | --- |
-| **Strategy** | Audit rules differ and more will come; an if/else chain would change for every new rule. Each check is one class behind one interface. | `PasswordCheck` and its four implementations, run by `AuditService` |
+| **Strategy** | Audit rules differ and more will come; an if/else chain would change for every new rule. Each check is one class behind one interface. | `PasswordCheck` and its five implementations, run by `AuditService` |
 | **Repository** | Services must not know SQL, JPA or the ciphertext format, and tests need storage without a database. | Interfaces in `domain.repository`, adapters in `infrastructure` |
 | **Builder** | A password policy has many optional settings and must never exist half-built or too weak. `build()` validates once and returns an immutable object. | `PasswordPolicy.builder(rules)` |
 

@@ -14,10 +14,18 @@ import com.stephanianev.vault.domain.model.VaultEntry;
  *
  * <p>Passwords are compared exactly, letter case included, and only in memory: they are
  * never stored or hashed for this.
+ *
+ * <p>The more entries share a password, the more accounts one leak opens, so each one costs
+ * more points.
  */
 public class ReusedPasswordCheck implements PasswordCheck {
 
     public static final String CHECK_TYPE = "REUSED_PASSWORD";
+
+    /** For a password that one other entry uses too. */
+    private static final int BASE_PENALTY = 30;
+    private static final int PENALTY_PER_FURTHER_ENTRY = 10;
+    private static final int MAX_PENALTY = 50;
 
     @Override
     public List<Finding> run(AuditContext context) {
@@ -54,7 +62,14 @@ public class ReusedPasswordCheck implements PasswordCheck {
             }
             String message = "Reused password: also used for " + String.join(", ", otherTitles)
                     + ".";
-            findings.add(new Finding(entry.id(), CHECK_TYPE, Severity.HIGH, message));
+            findings.add(new Finding(entry.id(), CHECK_TYPE, Severity.HIGH,
+                    penalty(otherTitles.size()), message));
         }
+    }
+
+    /** 30 for one other entry, 40 for two, and 50 for three or more. */
+    private int penalty(int otherEntries) {
+        int furtherEntries = otherEntries - 1;
+        return Math.min(MAX_PENALTY, BASE_PENALTY + furtherEntries * PENALTY_PER_FURTHER_ENTRY);
     }
 }

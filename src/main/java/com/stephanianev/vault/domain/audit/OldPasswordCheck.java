@@ -17,10 +17,15 @@ import com.stephanianev.vault.domain.model.VaultEntry;
  * once its age is more than the category's maximum: with 90 days allowed, day 90 is still
  * fine and day 91 is flagged. This is done in Java and not in a database query, because the
  * maximum differs per category.
+ *
+ * <p>A password more than twice as old as allowed costs more points.
  */
 public class OldPasswordCheck implements PasswordCheck {
 
     public static final String CHECK_TYPE = "OLD_PASSWORD";
+
+    private static final int PENALTY = 10;
+    private static final int VERY_OLD_PENALTY = 20;
 
     @Override
     public List<Finding> run(AuditContext context) {
@@ -32,10 +37,17 @@ public class OldPasswordCheck implements PasswordCheck {
                 String message = "Old password: changed " + ageInDays + " days ago, but "
                         + category.name() + " allows " + category.maxPasswordAgeDays()
                         + " days.";
-                findings.add(new Finding(entry.id(), CHECK_TYPE, Severity.MEDIUM, message));
+                findings.add(new Finding(entry.id(), CHECK_TYPE, Severity.MEDIUM,
+                        penalty(ageInDays, category.maxPasswordAgeDays()), message));
             }
         }
         return findings;
+    }
+
+    private int penalty(long ageInDays, int maxAgeDays) {
+        // 2L makes this a long calculation, because twice a huge maximum does not fit an int.
+        boolean isVeryOld = ageInDays > 2L * maxAgeDays;
+        return isVeryOld ? VERY_OLD_PENALTY : PENALTY;
     }
 
     private long ageInDays(VaultEntry entry, LocalDate today) {

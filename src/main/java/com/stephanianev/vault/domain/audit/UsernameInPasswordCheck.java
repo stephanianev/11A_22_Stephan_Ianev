@@ -17,6 +17,8 @@ public class UsernameInPasswordCheck implements PasswordCheck {
 
     public static final String CHECK_TYPE = "USERNAME_IN_PASSWORD";
 
+    private static final int PENALTY = 15;
+
     /**
      * Shorter values are ignored. A one- or two-letter username such as "jo" appears in many
      * unrelated passwords by chance, and an empty username would be "contained" in every
@@ -32,7 +34,7 @@ public class UsernameInPasswordCheck implements PasswordCheck {
             boolean hasUsername = contains(details.password(), details.username());
             boolean hasTitle = contains(details.password(), details.title());
             if (hasUsername || hasTitle) {
-                findings.add(new Finding(entry.id(), CHECK_TYPE, Severity.MEDIUM,
+                findings.add(new Finding(entry.id(), CHECK_TYPE, Severity.MEDIUM, PENALTY,
                         message(hasUsername, hasTitle)));
             }
         }

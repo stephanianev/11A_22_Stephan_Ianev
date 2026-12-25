@@ -6,8 +6,11 @@ import java.util.Arrays;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
 
 /**
- * Generates random passwords that follow a {@link PasswordPolicy} and that the weak-password
- * check of the audit never flags.
+ * Generates random passwords that follow a {@link PasswordPolicy} and never break a rule of
+ * {@link PasswordStrengthRules}.
+ *
+ * <p>The audit also estimates how hard a password is to guess. A short random password can
+ * contain a predictable piece by chance, and then still loses points there.
  */
 public class PasswordGenerator {
 
@@ -17,7 +20,7 @@ public class PasswordGenerator {
     private final SecureRandom random = new SecureRandom();
 
     /**
-     * @param rules the same rules the audit uses, so "not weak" means the same in both
+     * @param rules the same rules the audit uses, so a generated password never breaks one there
      */
     public PasswordGenerator(PasswordStrengthRules rules) {
         this.rules = rules;

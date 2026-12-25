@@ -7,14 +7,16 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The single place that defines what counts as a weak password.
+ * The single place that defines the rules a password must follow. In this class, "weak" means
+ * that a password breaks at least one of them.
  *
  * <p>A password is weak if it is too short, repeats only a few characters, consists only of
  * digits, is of medium length and uses too few kinds of characters, or is a well-known
  * password. A long passphrase in lowercase letters is fine.
  *
  * <p>These rules catch obviously weak passwords, not every guessable one: for example,
- * "passwordpassword1" is accepted.
+ * "passwordpassword1" is accepted. The audit also uses {@link PasswordStrengthEstimator}, which
+ * rates such passwords low.
  */
 public class PasswordStrengthRules {
 

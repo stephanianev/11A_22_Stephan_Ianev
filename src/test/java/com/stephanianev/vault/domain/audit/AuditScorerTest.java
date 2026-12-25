@@ -13,47 +13,44 @@ import com.stephanianev.vault.domain.model.Severity;
 /** Checks the score rules of design plan 3.2 at their limits (CF2). */
 class AuditScorerTest {
 
+    private static final UUID ENTRY = UUID.randomUUID();
+
     private final AuditScorer scorer = new AuditScorer();
+
+    // CF2
+    @Test
+    void entryWithoutFindingsScores100() {
+        assertEquals(100, scorer.scoreEntry(List.of()));
+    }
+
+    // CF2: 100 - 30 - 15 = 55.
+    @Test
+    void penaltiesOfAnEntryAreAddedUp() {
+        List<Finding> findings = List.of(finding(ENTRY, Severity.HIGH, 30),
+                finding(ENTRY, Severity.MEDIUM, 15));
+
+        assertEquals(55, scorer.scoreEntry(findings));
+    }
+
+    // CF2: 100 - 92 - 50 would be -42 without the floor.
+    @Test
+    void entryNeverGoesBelowZero() {
+        List<Finding> findings = List.of(finding(ENTRY, Severity.HIGH, 92),
+                finding(ENTRY, Severity.HIGH, 50));
+
+        assertEquals(0, scorer.scoreEntry(findings));
+    }
 
     // CF2: the safety net against dividing by zero.
     @Test
     void emptyVaultScores100() {
-        assertEquals(100, scorer.score(List.of(), 0));
-    }
-
-    // CF2: 35 + 35 + 15 + 15 = 100 points lost.
-    @Test
-    void entryHitByAllFourChecksScoresZero() {
-        UUID entry = UUID.randomUUID();
-        List<Finding> findings = List.of(high(entry), high(entry), medium(entry), medium(entry));
-
-        assertEquals(0, scorer.score(findings, 1));
-    }
-
-    // CF2: three High findings would be -5 without the floor.
-    @Test
-    void entryNeverGoesBelowZero() {
-        UUID entry = UUID.randomUUID();
-        List<Finding> findings = List.of(high(entry), high(entry), high(entry));
-
-        // The flagged entry counts as 0, not -5, so the average is (0 + 100) / 2.
-        assertEquals(50, scorer.score(findings, 2));
+        assertEquals(100, scorer.scoreVault(List.of()));
     }
 
     // CF2: (100 + 65) / 2 = 82.5, which rounds up to 83.
     @Test
     void averageIsRoundedHalfUp() {
-        List<Finding> findings = List.of(high(UUID.randomUUID()));
-
-        assertEquals(83, scorer.score(findings, 2));
-    }
-
-    // CF2: entries without findings count as 100: (85 + 100 + 100 + 100) / 4 = 96.25.
-    @Test
-    void entriesWithoutFindingsCountAs100() {
-        List<Finding> findings = List.of(medium(UUID.randomUUID()));
-
-        assertEquals(96, scorer.score(findings, 4));
+        assertEquals(83, scorer.scoreVault(List.of(100, 65)));
     }
 
     // CF2: the High count counts entries, not findings.
@@ -62,17 +59,14 @@ class AuditScorerTest {
         UUID twiceHigh = UUID.randomUUID();
         UUID onceHigh = UUID.randomUUID();
         UUID onlyMedium = UUID.randomUUID();
-        List<Finding> findings = List.of(high(twiceHigh), high(twiceHigh), high(onceHigh),
-                medium(onlyMedium));
+        List<Finding> findings = List.of(finding(twiceHigh, Severity.HIGH, 30),
+                finding(twiceHigh, Severity.HIGH, 30), finding(onceHigh, Severity.HIGH, 30),
+                finding(onlyMedium, Severity.MEDIUM, 15));
 
         assertEquals(2, scorer.countEntriesWithHighFinding(findings));
     }
 
-    private static Finding high(UUID entryId) {
-        return new Finding(entryId, "TEST", Severity.HIGH, "test finding");
-    }
-
-    private static Finding medium(UUID entryId) {
-        return new Finding(entryId, "TEST", Severity.MEDIUM, "test finding");
+    private static Finding finding(UUID entryId, Severity severity, int penalty) {
+        return new Finding(entryId, "TEST", severity, penalty, "test finding");
     }
 }

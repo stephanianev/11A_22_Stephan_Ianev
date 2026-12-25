@@ -10,8 +10,8 @@ import com.stephanianev.vault.domain.model.Finding;
 import com.stephanianev.vault.service.AuditService;
 
 /**
- * Runs the health audit and shows the score and the findings grouped by entry. The findings
- * are only shown, never saved.
+ * Runs the health audit and shows the vault score, then each entry with findings and its own
+ * score, the lowest first. The findings are only shown, never saved.
  */
 class AuditMenu {
 
@@ -53,9 +53,11 @@ class AuditMenu {
         }
         for (EntryFindings entry : report.findingsByEntry()) {
             console.println("");
-            console.println(entry.title());
+            console.println(entry.title() + "   " + entry.score() + " / "
+                    + AuditScorer.MAX_SCORE);
             for (Finding finding : entry.findings()) {
-                console.println("  " + label(finding) + "  " + finding.message());
+                console.println("  " + label(finding) + "  " + penalty(finding) + "  "
+                        + finding.message());
             }
         }
     }
@@ -66,5 +68,10 @@ class AuditMenu {
             case HIGH -> "HIGH  ";
             case MEDIUM -> "MEDIUM";
         };
+    }
+
+    /** For example " -15", always four characters wide, so the messages line up. */
+    private String penalty(Finding finding) {
+        return String.format("%4d", -finding.penalty());
     }
 }

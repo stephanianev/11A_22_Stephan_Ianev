@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -14,8 +15,10 @@ import org.springframework.core.io.ClassPathResource;
 
 import com.stephanianev.vault.domain.audit.AuditScorer;
 import com.stephanianev.vault.domain.audit.OldPasswordCheck;
+import com.stephanianev.vault.domain.audit.PasswordStrengthEstimator;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
 import com.stephanianev.vault.domain.audit.ReusedPasswordCheck;
+import com.stephanianev.vault.domain.audit.SimilarPasswordCheck;
 import com.stephanianev.vault.domain.audit.UsernameInPasswordCheck;
 import com.stephanianev.vault.domain.audit.WeakPasswordCheck;
 import com.stephanianev.vault.domain.generator.PasswordGenerator;
@@ -30,22 +33,39 @@ public class AppConfig {
     /** One password per line; common-passwords-LICENSE.txt says where the list comes from. */
     private static final String COMMON_PASSWORDS_FILE = "common-passwords.txt";
 
+    /** One word per line, from the same source. */
+    private static final String COMMON_WORDS_FILE = "common-words.txt";
+
     /**
      * @return the strength rules with the bundled list of common passwords
      */
     @Bean
     public PasswordStrengthRules passwordStrengthRules() {
-        return new PasswordStrengthRules(readCommonPasswords());
+        return new PasswordStrengthRules(readLines(COMMON_PASSWORDS_FILE));
     }
 
-    // The four audit checks. Spring hands every PasswordCheck bean to AuditService as a
+    /**
+     * The estimator gets the common passwords as words too. Otherwise one such as
+     * "1q2w3e4r5t6y7u8i" would look like random characters to it.
+     *
+     * @return the estimator with both bundled lists
+     */
+    @Bean
+    public PasswordStrengthEstimator passwordStrengthEstimator() {
+        Set<String> words = new HashSet<>(readLines(COMMON_WORDS_FILE));
+        words.addAll(readLines(COMMON_PASSWORDS_FILE));
+        return new PasswordStrengthEstimator(words);
+    }
+
+    // The five audit checks. Spring hands every PasswordCheck bean to AuditService as a
     // list, so a new check needs only its class and one method here. @Order fixes the
     // order of that list, which is the order an entry's findings are shown in.
 
     @Bean
     @Order(1)
-    public WeakPasswordCheck weakPasswordCheck(PasswordStrengthRules rules) {
-        return new WeakPasswordCheck(rules);
+    public WeakPasswordCheck weakPasswordCheck(PasswordStrengthRules rules,
+            PasswordStrengthEstimator estimator) {
+        return new WeakPasswordCheck(rules, estimator);
     }
 
     @Bean
@@ -56,12 +76,18 @@ public class AppConfig {
 
     @Bean
     @Order(3)
+    public SimilarPasswordCheck similarPasswordCheck() {
+        return new SimilarPasswordCheck();
+    }
+
+    @Bean
+    @Order(4)
     public OldPasswordCheck oldPasswordCheck() {
         return new OldPasswordCheck();
     }
 
     @Bean
-    @Order(4)
+    @Order(5)
     public UsernameInPasswordCheck usernameInPasswordCheck() {
         return new UsernameInPasswordCheck();
     }
@@ -73,7 +99,7 @@ public class AppConfig {
 
     /**
      * @return the generator, with the same strength rules as the audit, so it never makes a
-     *         password the audit would call weak
+     *         password that breaks one
      */
     @Bean
     public PasswordGenerator passwordGenerator(PasswordStrengthRules rules) {
@@ -92,23 +118,23 @@ public class AppConfig {
     }
 
     /**
-     * Reads the bundled list. A missing or empty list stops the app from starting, because
+     * Reads a bundled list. A missing or empty list stops the app from starting, because
      * otherwise common passwords would be accepted without anyone noticing.
      */
-    private Set<String> readCommonPasswords() {
-        Set<String> passwords;
+    private Set<String> readLines(String fileName) {
+        Set<String> lines;
         try {
-            String content = new ClassPathResource(COMMON_PASSWORDS_FILE)
+            String content = new ClassPathResource(fileName)
                     .getContentAsString(StandardCharsets.UTF_8);
-            passwords = content.lines()
+            lines = content.lines()
                     .filter(line -> !line.isBlank())
                     .collect(Collectors.toSet());
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read " + COMMON_PASSWORDS_FILE, e);
+            throw new UncheckedIOException("Cannot read " + fileName, e);
         }
-        if (passwords.isEmpty()) {
-            throw new IllegalStateException(COMMON_PASSWORDS_FILE + " is empty");
+        if (lines.isEmpty()) {
+            throw new IllegalStateException(fileName + " is empty");
         }
-        return passwords;
+        return lines;
     }
 }

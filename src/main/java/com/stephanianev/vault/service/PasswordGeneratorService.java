@@ -35,7 +35,7 @@ public class PasswordGeneratorService {
      * Generates one password.
      *
      * @param policy the length and character sets, from {@link #policyBuilder()}
-     * @return a random password that the weak-password check does not flag
+     * @return a random password that breaks no strength rule
      */
     public String generate(PasswordPolicy policy) {
         return generator.generate(policy);

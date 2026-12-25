@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test;
 
 import com.stephanianev.vault.domain.audit.AuditScorer;
 import com.stephanianev.vault.domain.audit.OldPasswordCheck;
+import com.stephanianev.vault.domain.audit.PasswordStrengthEstimator;
 import com.stephanianev.vault.domain.audit.PasswordStrengthRules;
 import com.stephanianev.vault.domain.audit.ReusedPasswordCheck;
+import com.stephanianev.vault.domain.audit.SimilarPasswordCheck;
 import com.stephanianev.vault.domain.audit.UsernameInPasswordCheck;
 import com.stephanianev.vault.domain.audit.WeakPasswordCheck;
 import com.stephanianev.vault.domain.model.Category;
@@ -30,7 +32,7 @@ import com.stephanianev.vault.service.KeySession;
  * Checks that the audit screen shows the score and findings but never a password (CF3), and
  * that an empty vault and a damaged vault file each give a clear message (CF4).
  *
- * <p>Uses the real audit service and all four checks, with in-memory repositories.
+ * <p>Uses the real audit service and all five checks, with in-memory repositories.
  */
 class AuditMenuTest {
 
@@ -47,8 +49,9 @@ class AuditMenuTest {
     private final KeySession keySession = new KeySession();
     private final EntryService entryService = new EntryService(repository, keySession, CLOCK);
     private final AuditService auditService = new AuditService(entryService,
-            List.of(new WeakPasswordCheck(new PasswordStrengthRules(Set.of())),
-                    new ReusedPasswordCheck(), new OldPasswordCheck(),
+            List.of(new WeakPasswordCheck(new PasswordStrengthRules(Set.of()),
+                            new PasswordStrengthEstimator(Set.of("password", "falcon"))),
+                    new ReusedPasswordCheck(), new SimilarPasswordCheck(), new OldPasswordCheck(),
                     new UsernameInPasswordCheck()),
             new AuditScorer(), CLOCK);
     private final FakeConsoleIO io = new FakeConsoleIO();
@@ -59,8 +62,8 @@ class AuditMenuTest {
         keySession.unlock(new byte[DATA_KEY_LENGTH_BYTES]);
     }
 
-    // CF3: Mail and Shop share a password (High each, 65), Phone is weak (High, 65) and
-    // Forum contains its username (Medium, 85): (65 + 65 + 65 + 85) / 4 = 70.
+    // CF3: Mail and Shop share a password (100 - 30 = 70 each), Phone is weak (strength 8) and
+    // Forum contains its username (100 - 15 = 85): (70 + 70 + 8 + 85) / 4 = 58.25.
     @Test
     void auditShowsScoreAndFindingsButNoPassword() {
         addEntry("Mail", "", SHARED_PASSWORD);
@@ -71,7 +74,10 @@ class AuditMenuTest {
         menu.run();
 
         String output = io.output();
-        assertTrue(output.contains("Score:                       70 / 100"));
+        assertTrue(output.contains("Score:                       58 / 100"));
+        assertTrue(output.contains("Phone   8 / 100"));
+        assertTrue(output.contains("Mail   70 / 100"));
+        assertTrue(output.contains("HIGH     -30  Reused password"));
         assertTrue(output.contains("Entries with a High finding: 3"));
         assertTrue(output.contains("Weak password: shorter than 12 characters"));
         assertTrue(output.contains("Reused password: also used for Shop."));
@@ -79,6 +85,41 @@ class AuditMenuTest {
         assertFalse(output.contains(SHARED_PASSWORD));
         assertFalse(output.contains(SHORT_PASSWORD));
         assertFalse(output.contains(USERNAME_PASSWORD));
+    }
+
+    // Audit rating CF3: these findings are about pieces of a password, so they are the most
+    // likely to show one by mistake.
+    @Test
+    void findingsNeverShowAPieceOfThePassword() {
+        addEntry("Mail", "", "Falcon#2023");
+        addEntry("Shop", "", "falcon#2024!");
+
+        menu.run();
+
+        String output = io.output().toLowerCase();
+        assertTrue(output.contains("contains a common word, contains a year"));
+        assertTrue(output.contains("similar password: almost the same as for shop."));
+        assertFalse(output.contains("falcon"));
+        assertFalse(output.contains("2023"));
+        assertFalse(output.contains("2024"));
+    }
+
+    // Audit rating CF6: the lowest score comes first, and equal scores stay sorted by title.
+    @Test
+    void entriesAreListedFromTheLowestScoreUp() {
+        addEntry("Bank", "bob", "Tq7#bob-Lm2@xRw9");
+        addEntry("Mail", "", SHARED_PASSWORD);
+        addEntry("Shop", "", SHARED_PASSWORD);
+        addEntry("Work", "", SHORT_PASSWORD);
+
+        menu.run();
+
+        String output = io.output();
+        int work = output.indexOf("Work   8 / 100");
+        int mail = output.indexOf("Mail   70 / 100");
+        int shop = output.indexOf("Shop   70 / 100");
+        int bank = output.indexOf("Bank   85 / 100");
+        assertTrue(work >= 0 && work < mail && mail < shop && shop < bank, output);
     }
 
     // CF4

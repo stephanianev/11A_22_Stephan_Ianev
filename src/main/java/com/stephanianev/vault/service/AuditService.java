@@ -3,6 +3,7 @@ package com.stephanianev.vault.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,9 +35,9 @@ public class AuditService {
 
     /**
      * @param entryService loads the entries; it also checks that the vault is unlocked and
-     *                     sorts them by title, so the report has the order of the entry list
+     *                     sorts them by title, the order of entries with equal scores
      * @param checks       every check to run, in the order their findings should be shown
-     * @param scorer       turns the findings into a score
+     * @param scorer       turns the findings into scores
      * @param clock        gives today's date
      */
     public AuditService(EntryService entryService, List<PasswordCheck> checks,
@@ -67,27 +68,37 @@ public class AuditService {
         for (PasswordCheck check : checks) {
             findings.addAll(check.run(context));
         }
-
-        int score = scorer.score(findings, entries.size());
-        int entriesWithHighFinding = scorer.countEntriesWithHighFinding(findings);
-        return Optional.of(new AuditReport(score, entries.size(), entriesWithHighFinding,
-                groupByEntry(entries, findings)));
+        return Optional.of(createReport(entries, findings));
     }
 
-    /** Keeps only entries that have findings, in the order of the entry list. */
-    private List<EntryFindings> groupByEntry(List<VaultEntry> entries, List<Finding> findings) {
-        List<EntryFindings> groups = new ArrayList<>();
+    /** Scores every entry, but lists only those that have findings. */
+    private AuditReport createReport(List<VaultEntry> entries, List<Finding> findings) {
+        List<Integer> entryScores = new ArrayList<>();
+        List<EntryFindings> entriesWithFindings = new ArrayList<>();
         for (VaultEntry entry : entries) {
-            List<Finding> findingsOfEntry = new ArrayList<>();
-            for (Finding finding : findings) {
-                if (finding.entryId().equals(entry.id())) {
-                    findingsOfEntry.add(finding);
-                }
-            }
+            List<Finding> findingsOfEntry = findingsOf(entry, findings);
+            int entryScore = scorer.scoreEntry(findingsOfEntry);
+            entryScores.add(entryScore);
             if (!findingsOfEntry.isEmpty()) {
-                groups.add(new EntryFindings(entry.details().title(), findingsOfEntry));
+                entriesWithFindings.add(new EntryFindings(entry.details().title(), entryScore,
+                        findingsOfEntry));
             }
         }
-        return groups;
+        // The worst entry comes first, because it should be fixed first. Sorting a list keeps
+        // the order of equal elements, so entries with the same score stay sorted by title.
+        entriesWithFindings.sort(Comparator.comparingInt(EntryFindings::score));
+
+        return new AuditReport(scorer.scoreVault(entryScores), entries.size(),
+                scorer.countEntriesWithHighFinding(findings), entriesWithFindings);
+    }
+
+    private List<Finding> findingsOf(VaultEntry entry, List<Finding> findings) {
+        List<Finding> findingsOfEntry = new ArrayList<>();
+        for (Finding finding : findings) {
+            if (finding.entryId().equals(entry.id())) {
+                findingsOfEntry.add(finding);
+            }
+        }
+        return findingsOfEntry;
     }
 }
