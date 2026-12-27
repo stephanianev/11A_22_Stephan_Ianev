@@ -21,5 +21,7 @@ docs
 *.md
 src/test
 docker-compose.yml
+k8s
+kind-config.yaml
 Dockerfile
 .dockerignore

@@ -1,0 +1,20 @@
+# A local Kubernetes cluster with one node, which kind runs as a Docker container.
+#
+#   kind create cluster --config kind-config.yaml
+#
+# It is not in k8s/ because it describes the cluster itself, not something that runs in it.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: vault
+nodes:
+  - role: control-plane
+    # The image published with kind 0.33. The digest makes sure it is exactly that image.
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings:
+      # http://localhost:8081 leads to port 30080 of the node, the NodePort in 40-app.yaml.
+      # 8081, so that it can run next to docker-compose.yml, which uses 8080.
+      # Only this computer can open it: the connection is not encrypted, so the master
+      # password must never travel over a network.
+      - containerPort: 30080
+        hostPort: 8081
+        listenAddress: "127.0.0.1"

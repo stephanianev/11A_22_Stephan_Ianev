@@ -1,0 +1,91 @@
+---
+# The database. A StatefulSet and not a Deployment, because it never runs two Pods on the same
+# data: an old Pod must be gone before its replacement starts.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: vault
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          # Not the newest: PostgreSQL 19 exists, but Flyway 12.11, the version Spring Boot 4.2
+          # manages, is checked only up to 18. Upgrade once Spring Boot manages a Flyway
+          # version that supports 19.
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: vault-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: vault-config
+                  key: POSTGRES_USER
+            # Used only when the volume is still empty. Changing the Secret later does not
+            # change the password of an existing database.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vault-secret
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            # Since version 18 the image keeps its data below this path, no longer in
+            # /var/lib/postgresql/data. With the old path the data would be lost with the Pod.
+            - name: data
+              mountPath: /var/lib/postgresql
+          # Ready: may receive connections. -h localhost matters: while the image sets up a new
+          # database, it runs a temporary server that does not listen on the network. Without
+          # -h the check would pass too early.
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "localhost"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Alive: otherwise the container is restarted. It starts late, so that the first
+          # set-up of an empty database is not interrupted.
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "localhost"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: vault-postgres-pvc
+---
+# Gives the database a fixed name inside the cluster. ClusterIP: not reachable from outside.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: vault
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

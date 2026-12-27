@@ -1,0 +1,35 @@
+---
+# The disk space for the database: a folder on the cluster's node. It outlives every Pod, but
+# not the cluster: "kind delete cluster" deletes the data too.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: vault-postgres-pv
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  # Keep the files even if the claim below is deleted.
+  persistentVolumeReclaimPolicy: Retain
+  # Empty on purpose, here and in the claim. Otherwise the cluster would use its default
+  # storage class and create another volume instead of using this one.
+  storageClassName: ""
+  hostPath:
+    path: /var/lib/vault-postgres
+    type: DirectoryOrCreate
+---
+# The database's claim on the volume above. The Pod names only the claim.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vault-postgres-pvc
+  namespace: vault
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: vault-postgres-pv
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,13 @@
+---
+# Keeps everything that belongs to the vault together, apart from the rest of the cluster.
+#
+# The files in this folder are applied in the order of their numbers. Two values are not
+# stored here: ${IMAGE_TAG} in 40-app.yaml and ${POSTGRES_PASSWORD} in 10-config.yaml.
+# envsubst replaces them with environment variables while deploying:
+#
+#   cat k8s/*.yaml | envsubst '${IMAGE_TAG} ${POSTGRES_PASSWORD}' \
+#     | kubectl --context kind-vault apply -f -
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vault

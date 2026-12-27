@@ -1,0 +1,22 @@
+---
+# Settings that are not secret. The database and the app both read them from here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-config
+  namespace: vault
+data:
+  POSTGRES_DB: vault
+  POSTGRES_USER: vault
+  # "postgres" is the name of the database's Service. The cluster's DNS turns it into an address.
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vault
+---
+# The database password. The real value is filled in while deploying, so it is never in git.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vault-secret
+  namespace: vault
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
