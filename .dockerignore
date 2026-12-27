@@ -1,0 +1,25 @@
+# Files that are never sent to Docker when it builds the image. This keeps the build fast and
+# makes sure that secrets and private files cannot end up in an image layer.
+
+# Everything git keeps, and GitHub's own settings
+.git
+.gitignore
+.github
+
+# Build output: the image compiles its own jar
+target
+
+# Secrets and real vaults
+.env
+*.mv.db
+
+# Not needed to build the app
+.claude
+.idea
+.vscode
+docs
+*.md
+src/test
+docker-compose.yml
+Dockerfile
+.dockerignore

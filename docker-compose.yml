@@ -1,0 +1,58 @@
+# Runs the vault and its database on this computer, each in its own container.
+#
+#   cp .env.example .env      then write a password into .env
+#   docker compose up --build
+#
+# The app is then at http://localhost:8080.
+name: password-vault
+
+services:
+  app:
+    build: .
+    image: password-vault:local
+    environment:
+      # "db" is the name of the service below. Docker's own DNS turns it into an address.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/vault
+      SPRING_DATASOURCE_USERNAME: vault
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set it there}
+    ports:
+      # Only this computer can open the page. The connection is not encrypted, so the master
+      # password must never travel over a network.
+      - "127.0.0.1:8080:7681"
+    networks:
+      - vault-network
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    # Not the newest: PostgreSQL 19 exists, but Flyway 12.11, the version Spring Boot 4.2
+    # manages, is checked only up to 18. Upgrade once Spring Boot manages a Flyway version
+    # that supports 19.
+    image: postgres:18
+    environment:
+      POSTGRES_DB: vault
+      POSTGRES_USER: vault
+      # Used only when the volume is still empty. Changing it later does not change the
+      # password of an existing database.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set it there}
+    # No "ports": only the app can reach the database, through the network they share.
+    networks:
+      - vault-network
+    volumes:
+      # Since version 18 the image keeps its data below /var/lib/postgresql, no longer in
+      # /var/lib/postgresql/data. With the old path the data would not be in this volume.
+      - vault-data:/var/lib/postgresql
+    healthcheck:
+      # -h localhost matters: while the image sets up a new database, it runs a temporary
+      # server that does not listen on the network. Without -h the check would pass too early.
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "vault", "-d", "vault"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  vault-network:
+
+volumes:
+  vault-data:

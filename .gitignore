@@ -8,3 +8,6 @@ target/
 .idea/
 *.iml
 .vscode/
+
+# The database password for docker-compose.yml; .env.example shows what it must contain
+.env
