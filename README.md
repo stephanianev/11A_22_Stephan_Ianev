@@ -115,7 +115,8 @@ flowchart TD
 | Database | H2 in file mode by default, or a PostgreSQL 18 server; both with Flyway migrations |
 | Crypto | JDK `javax.crypto`: AES-256-GCM, PBKDF2-HMAC-SHA256, `SecureRandom` |
 | Tests | JUnit 6, Mockito, in-memory H2, and PostgreSQL in Docker through Testcontainers |
-| CI | GitHub Actions running `./mvnw verify` |
+| Containers | Docker with Compose, and Kubernetes (a local [kind](https://kind.sigs.k8s.io) cluster). [ttyd](https://github.com/tsl0922/ttyd) shows the console app in the browser. |
+| CI/CD | GitHub Actions: runs `./mvnw verify`, publishes the Docker image and deploys it to the cluster |
 
 ## Build and run
 
@@ -159,6 +160,76 @@ The app is used through numbered menus. Press **Ctrl+D** at any prompt to lock t
 When you add or edit an entry, press **Esc** and then **Enter** at any question to go back without saving. Enter is needed because the terminal gives the app what you typed only after Enter.
 
 To let the app make a password, type **g** at "Generate a new password?". Pressing Enter at each question gives 20 characters from all four kinds (lowercase, uppercase, digits, symbols). The new password is saved without being shown; use "reveal" in the entry's details to see it. When editing, the app first asks you to type **y** to confirm, because the saved password is replaced for good; reveal it first if the website still needs it to change your password.
+
+## Run it in containers
+
+The vault can also run in Docker or Kubernetes, with PostgreSQL in a container of its own. The app is the same console program: `ttyd` gives it a terminal and shows that terminal in the browser. Each browser session starts the app anew.
+
+```mermaid
+flowchart LR
+    B["Browser"] -->|"localhost only"| T["App container<br/>ttyd + password-vault.jar"]
+    T -->|"internal network"| P["PostgreSQL container"]
+    P --> V[("Volume")]
+```
+
+Both ways need a password for the database. Write one into `.env`, which git ignores:
+
+```bash
+(umask 077; echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env)
+```
+
+Do this only once. PostgreSQL stores the password when it creates its data, and a new one in `.env` does not change it there.
+
+### Docker Compose
+
+```bash
+docker compose up --build -d   # then open http://localhost:8080
+docker compose down            # stops it and keeps the data; adding -v deletes the data
+```
+
+### Kubernetes
+
+You need [kind](https://kind.sigs.k8s.io) and [kubectl](https://kubernetes.io/docs/tasks/tools/).
+
+```bash
+# Create the cluster (once)
+kind create cluster --config kind-config.yaml
+
+# Build the image and copy it into the cluster
+docker build -t ghcr.io/stephanianev/password-vault:local .
+kind load docker-image ghcr.io/stephanianev/password-vault:local --name vault
+
+# Fill in the password and the image tag, and create everything in k8s/
+set -a; . ./.env; set +a
+export IMAGE_TAG=local
+cat k8s/*.yaml | envsubst '${IMAGE_TAG} ${POSTGRES_PASSWORD}' \
+  | kubectl --context kind-vault apply -f -
+
+kubectl --context kind-vault -n vault get pods   # when both are ready: http://localhost:8081
+```
+
+The data survives restarting or deleting a Pod. `kind delete cluster --name vault` deletes it.
+
+### Automatic deployment
+
+Every push to `main` goes through three jobs in [build.yml](.github/workflows/build.yml). If one fails, the next ones do not start. Other branches and pull requests are only tested.
+
+| Job | What it does | Runs on |
+| --- | --- | --- |
+| `verify` | Builds the app and runs all tests | GitHub |
+| `image` | Builds the Docker image and publishes it as `ghcr.io/stephanianev/password-vault:<commit SHA>` | GitHub |
+| `deploy` | Applies `k8s/` with the new image and waits until the new Pods run | A self-hosted runner on the computer with the cluster |
+
+The `deploy` job needs the repository secret `POSTGRES_PASSWORD`, with the same password as the database in the cluster.
+
+> **A self-hosted runner on a public repository is a risk.** A pull request can change the workflow and run its own commands on that computer. Require approval for all external contributors (repository settings, Actions, General) before adding a runner, and start the runner only while you need it.
+
+### Limits of the browser version
+
+- The connection between the browser and the app is **not encrypted**, and the master password is typed over it. That is why the page is opened only on `localhost`. Do not make it reachable from other computers.
+- Only one browser tab can use the vault at a time. A second one stays empty.
+- Closing or reloading the tab, or deploying a new version, ends the session. The vault is then locked, and an unsaved form is lost.
+- Copying the vault file, as described under [Limits](#limits), is a backup only for the H2 file. There is no backup of the PostgreSQL data.
 
 ## Project structure
 

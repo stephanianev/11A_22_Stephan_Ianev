@@ -1,15 +1,21 @@
-# Builds the project and runs every test on each push and pull request,
-# so a broken build or a failing test is visible at once (design plan 9.2).
+# On each push and pull request: builds the project and runs every test, so a broken build or
+# a failing test is visible at once (design plan 9.2).
+#
+# On a push to main, two more jobs follow. Each starts only if the one before it succeeded:
+#   verify  ->  image (build the Docker image and publish it)  ->  deploy (to Kubernetes)
 name: Build
 
 on:
   push:
   pull_request:
 
-# The job only reads the code. The default token could also write to the
-# repository, so it is limited to the least the job needs.
+# The jobs only read the code. The default token could also write to the
+# repository, so it is limited to the least they need. "image" asks for one more right.
 permissions:
   contents: read
+
+env:
+  IMAGE: ghcr.io/stephanianev/password-vault
 
 jobs:
   verify:
@@ -30,3 +36,78 @@ jobs:
       # which would fill the log with thousands of lines.
       - name: Build and run all tests
         run: ./mvnw --batch-mode verify
+
+  image:
+    needs: verify
+    # Pull requests are only tested: nothing is published or deployed before it is on main.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # The tag is the commit's SHA, so every image can be traced back to its code and no
+      # image is ever replaced by a different one with the same name.
+      # The label connects the image to this repository on GitHub.
+      - name: Build the image
+        run: |
+          docker build \
+            --tag "$IMAGE:$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            .
+
+      # GITHUB_TOKEN is created by GitHub for this run only, so no password has to be stored.
+      - name: Publish the image in the GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+
+  deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Runs on the computer that has the cluster, because GitHub cannot reach it from outside.
+    # While the runner there is not started, this job waits.
+    runs-on: self-hosted
+    # Two pushes shortly after each other must not deploy at the same time.
+    concurrency: deploy
+    env:
+      # Always named, so that a deployment can never reach another cluster on that computer.
+      KUBE_CONTEXT: kind-vault
+    defaults:
+      run:
+        # Written out, this also makes a step fail if any command in a pipe fails.
+        shell: bash
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # kubectl is installed in ~/.local/bin, which a runner does not always search.
+      - name: Find kubectl
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Apply the manifests
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        run: |
+          : "${POSTGRES_PASSWORD:?Add the repository secret POSTGRES_PASSWORD}"
+          cat k8s/*.yaml | envsubst '${IMAGE_TAG} ${POSTGRES_PASSWORD}' \
+            | kubectl --context "$KUBE_CONTEXT" apply -f -
+
+      # Without this, the job would be green even if the new Pods never start.
+      - name: Wait until the new version runs
+        run: |
+          kubectl --context "$KUBE_CONTEXT" -n vault rollout status statefulset/postgres --timeout=5m
+          kubectl --context "$KUBE_CONTEXT" -n vault rollout status deployment/vault-app --timeout=5m
+
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl --context "$KUBE_CONTEXT" -n vault get pods
+          kubectl --context "$KUBE_CONTEXT" -n vault get events --sort-by=.lastTimestamp | tail -n 20
