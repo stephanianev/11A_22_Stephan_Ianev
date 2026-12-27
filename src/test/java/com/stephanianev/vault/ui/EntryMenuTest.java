@@ -31,7 +31,8 @@ import com.stephanianev.vault.service.PasswordGeneratorService;
  * Checks that passwords stay hidden (CF2), that editing and deleting lose nothing by accident
  * (CF3), and that a damaged vault file gives a message instead of a crash (CF4). The generator
  * tests check that a generated password is saved but never printed (generator CF4), and that
- * editing asks before a generated password replaces the saved one (replace confirmation).
+ * editing asks before a generated password replaces the saved one (replace confirmation). The
+ * Esc tests check that leaving the form saves nothing (entry screens CF2).
  *
  * <p>Uses the real services with in-memory repositories. Entries are added at one time and
  * the menu works at a later one, so the tests can tell whether a date was moved.
@@ -48,16 +49,22 @@ class EntryMenuTest {
     private static final EntryDetails MAIL = new EntryDetails("Mail", "", "", "mail-secret-2",
             "", InMemoryCategoryRepository.GENERAL);
 
-    private static final String MENU_LIST = "1";
-    private static final String MENU_VIEW = "2";
-    private static final String MENU_ADD = "3";
-    private static final String MENU_EDIT = "4";
-    private static final String MENU_DELETE = "5";
+    private static final String MENU_VIEW = "1";
+    private static final String MENU_ADD = "2";
+    private static final String MENU_EDIT = "3";
+    private static final String MENU_DELETE = "4";
     private static final String MENU_BACK = "0";
     private static final String FIRST_ENTRY = "1";
     private static final String KEEP = "";
     /** The Enter that answers "Press Enter to continue." */
     private static final String CONTINUE = "";
+    /** The Enter that leaves the list or the details of an entry. */
+    private static final String GO_BACK = "";
+    private static final String REVEAL_OR_HIDE = "r";
+    /** What the app reads when the user presses Esc, then Enter. */
+    private static final String ESC = "\033";
+    /** What the terminal sends for the left arrow key: Esc and two more characters. */
+    private static final String LEFT_ARROW = "\033[D";
     /** The Enter that answers "Generate a new password?" with "no, I type it myself". */
     private static final String TYPE_IT_MYSELF = "";
     private static final String GENERATE = "g";
@@ -87,7 +94,7 @@ class EntryMenuTest {
     void listShowsNoPasswords() {
         earlierService.add(BANK);
         earlierService.add(MAIL);
-        io.type(MENU_LIST).type(CONTINUE).type(MENU_BACK);
+        io.type(MENU_VIEW).type(GO_BACK).type(MENU_BACK);
 
         menu.run();
 
@@ -101,7 +108,7 @@ class EntryMenuTest {
     @Test
     void viewHidesThePasswordWhenNotRevealed() {
         earlierService.add(BANK);
-        io.type(MENU_VIEW).type(FIRST_ENTRY).type(KEEP).type(MENU_BACK);
+        io.type(MENU_VIEW).type(FIRST_ENTRY).type(GO_BACK).type(MENU_BACK);
 
         menu.run();
 
@@ -113,8 +120,8 @@ class EntryMenuTest {
     @Test
     void revealShowsThePasswordOnceAndTheNextViewHidesItAgain() {
         earlierService.add(BANK);
-        io.type(MENU_VIEW).type(FIRST_ENTRY).type("r").type(CONTINUE)
-                .type(MENU_VIEW).type(FIRST_ENTRY).type(KEEP)
+        io.type(MENU_VIEW).type(FIRST_ENTRY).type(REVEAL_OR_HIDE).type(GO_BACK)
+                .type(MENU_VIEW).type(FIRST_ENTRY).type(GO_BACK)
                 .type(MENU_BACK);
 
         menu.run();
@@ -126,7 +133,8 @@ class EntryMenuTest {
     @Test
     void revealedPasswordIsClearedBeforeTheMenuComesBack() {
         earlierService.add(BANK);
-        io.type(MENU_VIEW).type(FIRST_ENTRY).type("r").type(CONTINUE).type(MENU_BACK);
+        io.type(MENU_VIEW).type(FIRST_ENTRY).type(REVEAL_OR_HIDE).type(GO_BACK)
+                .type(MENU_BACK);
 
         menu.run();
 
@@ -138,6 +146,25 @@ class EntryMenuTest {
         assertTrue(menuAgainAt >= 0, "the menu should have come back");
         assertTrue(clearedAt >= 0 && clearedAt < menuAgainAt,
                 "the screen should be cleared between the password and the menu");
+    }
+
+    // CF2: hiding must clear the screen, not only print the masked entry below the password.
+    @Test
+    void hidingTheRevealedPasswordClearsItAndShowsTheMaskAgain() {
+        earlierService.add(BANK);
+        io.type(MENU_VIEW).type(FIRST_ENTRY).type(REVEAL_OR_HIDE).type(REVEAL_OR_HIDE)
+                .type(GO_BACK).type(MENU_BACK);
+
+        menu.run();
+
+        String output = io.output();
+        int passwordAt = output.indexOf(BANK.password());
+        assertTrue(passwordAt >= 0, "the password should have been revealed");
+        int clearedAt = output.indexOf(FakeConsoleIO.SCREEN_CLEARED, passwordAt);
+        int maskAgainAt = output.indexOf("********", passwordAt);
+        assertTrue(clearedAt >= 0 && clearedAt < maskAgainAt,
+                "the screen should be cleared before the masked entry is shown again");
+        assertEquals(1, countOccurrences(output, BANK.password()));
     }
 
     // CF2: FakeConsoleIO fails the test if the password is read with echo on.
@@ -236,7 +263,7 @@ class EntryMenuTest {
     void damagedVaultFileShowsAMessageInsteadOfCrashing() {
         earlierService.add(BANK);
         repository.simulateDamagedFile();
-        io.type(MENU_LIST).type(CONTINUE);
+        io.type(MENU_VIEW).type(CONTINUE);
 
         menu.run();
 
@@ -312,6 +339,90 @@ class EntryMenuTest {
         assertEquals(PasswordPolicy.DEFAULT_LENGTH, password.length());
         assertEquals(MENU_TIME, stored.passwordChangedAt());
         assertFalse(io.output().contains(password));
+    }
+
+    // Entry screens CF2. MENU_BACK is read by the menu, so the menu has come back.
+    @Test
+    void escWhileAddingSavesNothing() {
+        io.type(MENU_ADD).type("Shop").type(ESC).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(List.of(), earlierService.findAll());
+    }
+
+    // Entry screens CF2: the title typed before Esc must not be saved either.
+    @Test
+    void escWhileEditingKeepsTheStoredEntry() {
+        VaultEntry added = earlierService.add(BANK);
+        io.type(MENU_EDIT).type(FIRST_ENTRY).type("Online bank").type("half a url" + ESC)
+                .type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(Optional.of(added), repository.storedEntry(added.id()));
+    }
+
+    // Entry screens CF2: a replaced password could not be recovered.
+    @Test
+    void escAtTheHiddenPasswordKeepsTheSavedPasswordAndWipesTheTypedOne() {
+        VaultEntry added = earlierService.add(BANK);
+        io.type(MENU_EDIT).type(FIRST_ENTRY).type(KEEP).type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden("half-a-secret" + ESC)
+                .type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(Optional.of(added), repository.storedEntry(added.id()));
+        assertTrue(io.allPasswordsWiped());
+    }
+
+    // Entry screens CF2: the category and the generator read their answers in their own way.
+    @Test
+    void escAtTheCategoryAndInTheGeneratorAlsoLeavesTheForm() {
+        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden("shop-secret-3").type(ESC)
+                .type(MENU_ADD).type("Shop").type(KEEP).type(KEEP).type(GENERATE).type(ESC)
+                .type(MENU_ADD).type("Shop").type(KEEP).type(KEEP).type(GENERATE)
+                .type(KEEP).type(ESC)
+                .type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(List.of(), earlierService.findAll());
+    }
+
+    // Entry screens CF2: in a Windows console Esc and Enter arrive as a plain Enter, so a user who
+    // followed the hint at the last question would save the form instead of leaving it.
+    @Test
+    void formDoesNotOfferEscOnWindows() {
+        String realOsName = System.getProperty("os.name");
+        System.setProperty("os.name", "Windows 11");
+        try {
+            io.type(MENU_ADD).type("Shop").type(ESC).type(MENU_BACK);
+
+            menu.run();
+        } finally {
+            System.setProperty("os.name", realOsName);
+        }
+
+        assertTrue(io.output().contains("Title: "), "the form should have been shown");
+        assertFalse(io.output().contains("Esc"));
+    }
+
+    // Entry screens CF2: an arrow key starts with the Esc character too. It must neither leave
+    // the form nor be saved unseen in the password.
+    @Test
+    void arrowKeyInThePasswordIsNotSavedAndThePasswordIsAskedAgain() {
+        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden("shop" + LEFT_ARROW + "-secret")
+                .typeHidden("shop-secret-3")
+                .type(KEEP).type(KEEP).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals("shop-secret-3", onlyStoredEntry().details().password());
+        assertTrue(io.allPasswordsWiped());
     }
 
     /** Enter for the length and for each of the four character sets. */

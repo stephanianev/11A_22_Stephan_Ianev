@@ -131,6 +131,14 @@ java -jar target/password-vault.jar
 
 > **Run it in a real terminal**, not in your IDE's run window. Hidden password input needs a real console, which most IDEs don't provide.
 
+> **Linux and WSL only.** Do not use the app in a Windows console (PowerShell or cmd). It starts there, but a Windows console handles some keys and screen codes differently:
+>
+> - The screen may not be cleared, so a revealed password can stay visible after you hide it.
+> - **Esc** only clears the typed line, so it does not leave the add or edit form. The Enter after it keeps the value, and at the last question it saves the entry.
+> - **Ctrl+D** does not quit the app.
+>
+> On Windows, run the app inside WSL, where all of this works.
+
 The vault file is created at `~/.password-vault/vault.mv.db`. You can change the location with the `vault.db-path` setting. Give it without the `.mv.db` ending, which the database adds itself, and as a full path or one starting with `./` or `~/`. The database refuses a bare name such as `my-vault`, and the app then stops at start-up:
 
 ```bash
@@ -140,7 +148,9 @@ java -jar target/password-vault.jar --vault.db-path=/path/to/my-vault
 
 The app is used through numbered menus. Press **Ctrl+D** at any prompt to lock the vault and quit.
 
-When you add or edit an entry, type **g** at "Generate a new password?" to let the app make one. Pressing Enter at each question gives 20 characters from all four kinds (lowercase, uppercase, digits, symbols). The new password is saved without being shown; use "reveal" in the entry's details to see it. When editing, the app first asks you to type **y** to confirm, because the saved password is replaced for good; reveal it first if the website still needs it to change your password.
+When you add or edit an entry, press **Esc** and then **Enter** at any question to go back without saving. Enter is needed because the terminal gives the app what you typed only after Enter.
+
+To let the app make a password, type **g** at "Generate a new password?". Pressing Enter at each question gives 20 characters from all four kinds (lowercase, uppercase, digits, symbols). The new password is saved without being shown; use "reveal" in the entry's details to see it. When editing, the app first asks you to type **y** to confirm, because the saved password is replaced for good; reveal it first if the website still needs it to change your password.
 
 ## Project structure
 

@@ -16,6 +16,9 @@ import com.stephanianev.vault.service.PasswordGeneratorService;
  * edit changes only what the user types, and nothing is lost by accident. Typing {@code -}
  * clears an optional field. The input rules themselves live in {@link EntryDetails}.
  *
+ * <p>Esc, then Enter, leaves the form at any question, except on Windows; see
+ * {@link FormConsole}.
+ *
  * <p>Before the password, the user can choose to have one generated instead of typing it.
  * When editing, a generated password would replace the saved one for good, so the form asks
  * for confirmation first.
@@ -33,6 +36,8 @@ class EntryForm {
 
     private static final String HINT = "Press Enter to keep the value in brackets. Type "
             + CLEAR + " to clear an optional field.";
+
+    private static final String LEAVE_HINT = "Press Esc, then Enter, to leave without saving.";
 
     /** The values typed so far. Unlike {@link EntryDetails}, it may break the input rules. */
     private record Draft(String title, String url, String username, String password,
@@ -55,16 +60,18 @@ class EntryForm {
 
     EntryForm(MenuConsole console, CategoryService categoryService,
             PasswordGeneratorService generatorService) {
-        this.console = console;
+        this.console = new FormConsole(console);
         this.categoryService = categoryService;
-        this.generatorForm = new PasswordGeneratorForm(console, generatorService);
+        // The generator's questions are part of the form, so Esc has to work there too.
+        this.generatorForm = new PasswordGeneratorForm(this.console, generatorService);
     }
 
     /**
      * Asks for the details of a new entry. The category starts as General.
      *
      * @return details that follow the input rules
-     * @throws InputEndedException if the input ends first
+     * @throws InputEndedException    if the input ends first
+     * @throws FormCancelledException if the user leaves the form with Esc
      */
     EntryDetails askForNew() {
         Draft empty = new Draft("", "", "", "", findGeneralCategory(), "");
@@ -77,7 +84,8 @@ class EntryForm {
      *
      * @param current the details before the edit
      * @return details that follow the input rules
-     * @throws InputEndedException if the input ends first
+     * @throws InputEndedException    if the input ends first
+     * @throws FormCancelledException if the user leaves the form with Esc
      */
     EntryDetails askForChanges(EntryDetails current) {
         return askUntilValid(Draft.of(current), current.password());
@@ -91,6 +99,10 @@ class EntryForm {
      */
     private EntryDetails askUntilValid(Draft draft, String savedPassword) {
         console.println(HINT);
+        // Where Esc does not work, following the hint at the last question would save the form.
+        if (FormConsole.escReachesTheApp()) {
+            console.println(LEAVE_HINT);
+        }
         while (true) {
             draft = askEveryField(draft, savedPassword);
             try {

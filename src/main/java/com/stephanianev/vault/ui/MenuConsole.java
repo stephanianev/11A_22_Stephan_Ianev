@@ -23,6 +23,11 @@ class MenuConsole {
         this.io = io;
     }
 
+    /** Uses the same terminal as {@code other}; needed by {@link FormConsole}. */
+    MenuConsole(MenuConsole other) {
+        this(other.io);
+    }
+
     /**
      * Reads one line of visible input.
      *
