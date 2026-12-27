@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Maven build for the Password Vault: a Spring Boot console app that stores its data
-  with Spring Data JPA in an H2 database, with the schema created by Flyway.
+  with Spring Data JPA in an H2 or PostgreSQL database, with the schema created by Flyway.
   The Spring Boot parent picks matching versions for every Spring, Hibernate, H2,
-  Flyway and JUnit dependency, so no version is set below.
+  PostgreSQL, Flyway, Testcontainers and JUnit dependency, so no version is set below.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -56,10 +56,25 @@
             <artifactId>flyway-core</artifactId>
         </dependency>
 
-        <!-- The embedded database: file mode for the app, in-memory mode for tests -->
+        <!-- Teaches Flyway to work with PostgreSQL; support for H2 is part of flyway-core. -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- The default database, embedded in the app: file mode for the app, in-memory mode
+             for tests -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- The driver for a PostgreSQL server, used when spring.datasource.url names one -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
 
@@ -73,6 +88,24 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Testcontainers: starts a real PostgreSQL server in Docker for one test class.
+             spring-boot-testcontainers connects Spring's datasource to it. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

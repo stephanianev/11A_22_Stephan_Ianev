@@ -35,7 +35,12 @@ class DatabaseMigrationTest {
     private static final String DATABASE_USER = "sa";
     private static final String DATABASE_PASSWORD = "";
 
-    /** Number of migration scripts in src/main/resources/db/migration. */
+    /** The folders the app uses with H2 (spring.flyway.locations in application.properties). */
+    private static final String[] H2_MIGRATION_FOLDERS = {
+        "classpath:db/migration/common", "classpath:db/migration/h2"
+    };
+
+    /** Number of migration scripts in the folders above. */
     private static final int MIGRATION_SCRIPT_COUNT = 2;
 
     // Standard SQLSTATE codes for broken integrity rules.
@@ -61,6 +66,7 @@ class DatabaseMigrationTest {
 
         Flyway flyway = Flyway.configure()
                 .dataSource(url, DATABASE_USER, DATABASE_PASSWORD)
+                .locations(H2_MIGRATION_FOLDERS)
                 .load();
         migrateResult = flyway.migrate();
 
@@ -89,6 +95,19 @@ class DatabaseMigrationTest {
         assertEquals(
                 List.of("AUDIT_CHECK_COUNT", "AUDIT_RUN", "CATEGORY", "ENTRY", "VAULT_META"),
                 tableNames);
+    }
+
+    // Every existing vault file stores these checksums, and Flyway refuses to open a vault whose
+    // scripts no longer match them. If this test fails, a script was edited: undo the edit and
+    // add a new migration instead. Never change the numbers here.
+    @Test
+    void scriptsStillMatchTheChecksumsStoredInExistingVaults() throws SQLException {
+        List<String> checksums = queryStrings("""
+                SELECT "version" || ' ' || "checksum"
+                FROM "flyway_schema_history" WHERE "type" = 'SQL' ORDER BY "installed_rank"
+                """);
+
+        assertEquals(List.of("1 -1043617477", "2 -342910206"), checksums);
     }
 
     // CF2

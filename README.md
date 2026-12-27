@@ -83,14 +83,14 @@ Also good to know:
 
 ## Architecture
 
-A **layered monolith**: one Java application, one process, one embedded database, and four layers with one dependency rule.
+A **layered monolith**: one Java application, one process, one database (embedded by default), and four layers with one dependency rule.
 
 ```mermaid
 flowchart TD
     UI["<b>ui</b><br/>console menus and input"] -->|calls| S["<b>service</b><br/>VaultService, EntryService, CategoryService, AuditService<br/>KeySession holds the unlocked key"]
     S -->|uses| D["<b>domain</b><br/>entries, audit checks, scoring, generator<br/>crypto and repository interfaces<br/>no Spring or JPA"]
     I["<b>infrastructure</b><br/>JPA entities and repositories<br/>AES-GCM and PBKDF2"] -->|implements| D
-    I -->|reads and writes| DB[("H2 file<br/>secrets stored as ciphertext")]
+    I -->|reads and writes| DB[("H2 file or PostgreSQL<br/>secrets stored as ciphertext")]
 ```
 
 - `ui` only calls services and contains no business rules or SQL.
@@ -112,9 +112,9 @@ flowchart TD
 | Language | Java 25 |
 | Build | Maven, with the Maven Wrapper (`./mvnw`) |
 | Framework | Spring Boot (console only, no web server) and Spring Data JPA with Hibernate |
-| Database | H2 in file mode, with Flyway migrations |
+| Database | H2 in file mode by default, or a PostgreSQL 18 server; both with Flyway migrations |
 | Crypto | JDK `javax.crypto`: AES-256-GCM, PBKDF2-HMAC-SHA256, `SecureRandom` |
-| Tests | JUnit 6, Mockito, in-memory H2 |
+| Tests | JUnit 6, Mockito, in-memory H2, and PostgreSQL in Docker through Testcontainers |
 | CI | GitHub Actions running `./mvnw verify` |
 
 ## Build and run
@@ -122,7 +122,7 @@ flowchart TD
 You need **JDK 25**. Maven is not needed, because the wrapper downloads it.
 
 ```bash
-# Build and run all tests
+# Build and run all tests (the PostgreSQL tests need Docker and are skipped without it)
 ./mvnw verify
 
 # Start the app
@@ -145,6 +145,14 @@ The vault file is created at `~/.password-vault/vault.mv.db`. You can change the
 # Uses (or creates) /path/to/my-vault.mv.db
 java -jar target/password-vault.jar --vault.db-path=/path/to/my-vault
 ```
+
+To keep the vault in a PostgreSQL server instead of a file, set these environment variables before starting the app. `vault.db-path` is then ignored. The app creates its tables itself, so an empty database is enough. An existing vault file is not moved over.
+
+| Variable | Example |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/vault` |
+| `SPRING_DATASOURCE_USERNAME` | `vault` |
+| `SPRING_DATASOURCE_PASSWORD` | the password of that database user |
 
 The app is used through numbered menus. Press **Ctrl+D** at any prompt to lock the vault and quit.
 
