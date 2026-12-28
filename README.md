@@ -4,7 +4,7 @@ A single-user console app that keeps your passwords in an **encrypted local vaul
 
 The built-in health auditor checks every stored password for weakness, reuse, age and obvious patterns. It turns the result into a **score from 0 to 100** that goes up as you fix things. A history of past scores is planned.
 
-> **Status:** in development. The code is being built over four weeks. The steps under [Build and run](#build-and-run) describe how the finished app will work.
+> **Status:** in development. The app works and can be used as described under [Build and run](#build-and-run). Features marked *planned, not built yet* are still missing.
 
 ## Features
 
@@ -140,7 +140,7 @@ java -jar target/password-vault.jar
 >
 > On Windows, run the app inside WSL, where all of this works.
 
-The vault file is created at `~/.password-vault/vault.mv.db`. You can change the location with the `vault.db-path` setting. Give it without the `.mv.db` ending, which the database adds itself, and as a full path or one starting with `./` or `~/`. The database refuses a bare name such as `my-vault`, and the app then stops at start-up:
+The vault file is created at `~/.password-vault/vault.mv.db`. You can change the location with the `vault.db-path` setting. Give it without the `.mv.db` ending, which the database adds itself, and as a full path or one starting with `./` or `~/`. The database refuses a bare name such as `my-vault`, and the app then says so and stops:
 
 ```bash
 # Uses (or creates) /path/to/my-vault.mv.db
@@ -158,6 +158,8 @@ To keep the vault in a PostgreSQL server instead of a file, set these environmen
 The app is used through numbered menus. Press **Ctrl+D** at any prompt to lock the vault and quit.
 
 When you add or edit an entry, press **Esc** and then **Enter** at any question to go back without saving. Enter is needed because the terminal gives the app what you typed only after Enter.
+
+Notes can have several lines, also pasted ones. Finish them with a line that is only a dot (`.`).
 
 To let the app make a password, type **g** at "Generate a new password?". Pressing Enter at each question gives 20 characters from all four kinds (lowercase, uppercase, digits, symbols). The new password is saved without being shown; use "reveal" in the entry's details to see it. When editing, the app first asks you to type **y** to confirm, because the saved password is replaced for good; reveal it first if the website still needs it to change your password.
 

@@ -11,7 +11,7 @@ package com.stephanianev.vault.domain.model;
  * @param url      optional
  * @param username optional
  * @param password required; stored exactly as typed, also when it contains spaces
- * @param notes    optional; may be longer than the other fields
+ * @param notes    optional; may be longer than the other fields and have several lines
  * @param category required
  */
 public record EntryDetails(

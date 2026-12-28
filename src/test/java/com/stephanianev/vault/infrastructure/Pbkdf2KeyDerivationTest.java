@@ -16,7 +16,7 @@ import com.stephanianev.vault.domain.exception.TamperedDataException;
 /**
  * Checks that only the right master password unlocks the vault (CF5).
  *
- * <p>Each test does what create and unlock will do in week 2: derive a key-encryption key
+ * <p>Each test does what creating and unlocking a vault do: derive a key-encryption key
  * from the master password, wrap a random data key with it, then derive again from a
  * typed password and try to unwrap the data key.
  */

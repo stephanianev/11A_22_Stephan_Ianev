@@ -88,6 +88,12 @@ class VaultMenu {
         char[] password = console.readPassword("New master password: ");
         char[] repeated = null;
         try {
+            // Nothing shows while typing, so the user would not know that an arrow key has
+            // become part of the password, and could not unlock the vault later.
+            if (MenuConsole.containsSpecialKey(password)) {
+                console.println(MenuConsole.SPECIAL_KEY_USED);
+                return false;
+            }
             // Checked before the second prompt, so a weak password does not have to be
             // typed twice before the user learns it is not accepted.
             if (vaultService.isWeakMasterPassword(password)) {

@@ -1,0 +1,3 @@
+# Tells Spring Boot which class explains errors that stop the app from starting.
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+com.stephanianev.vault.config.DatabaseFailureAnalyzer

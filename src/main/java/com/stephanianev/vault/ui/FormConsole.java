@@ -25,12 +25,6 @@ import java.util.Arrays;
  */
 class FormConsole extends MenuConsole {
 
-    /** The character the terminal sends for the Esc key. */
-    private static final char ESC = '\033';
-
-    private static final String SPECIAL_KEY_USED = "Esc, arrow and other special keys cannot be "
-            + "part of an answer. Please type it again.";
-
     /** @param console the console whose terminal the form uses too */
     FormConsole(MenuConsole console) {
         super(console);
@@ -83,10 +77,10 @@ class FormConsole extends MenuConsole {
     }
 
     /**
-     * Looks for the Esc character. At the end of the answer it is the Esc key. Anywhere else it
-     * is usually an arrow key, which the terminal sends as Esc and more characters, for example
-     * Esc [ D for "left". Pressing one by mistake should not throw away the whole form, but it
-     * must not end up unseen in a password either, so the question is asked again.
+     * Tells the Esc key from other special keys. At the end of the answer, the Esc character is
+     * the Esc key. Anywhere else it is usually an arrow key. Pressing one by mistake should not
+     * throw away the whole form, but it must not end up unseen in a password either, so the
+     * question is asked again.
      *
      * @return true if the answer contains a special key and has to be typed again
      * @throws FormCancelledException if the answer ends with Esc
@@ -95,11 +89,6 @@ class FormConsole extends MenuConsole {
         if (answer.length > 0 && answer[answer.length - 1] == ESC) {
             throw new FormCancelledException();
         }
-        for (char character : answer) {
-            if (character == ESC) {
-                return true;
-            }
-        }
-        return false;
+        return containsSpecialKey(answer);
     }
 }
