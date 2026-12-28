@@ -36,6 +36,10 @@ class EntryMenu {
     private static final Set<String> CHOICES = Set.of(VIEW, ADD, EDIT, DELETE, BACK);
 
     private static final String MASK = "********";
+
+    /** Puts every further line of the notes below the first one, next to the labels. */
+    private static final String NEXT_NOTES_LINE = "\n" + " ".repeat("Notes:            ".length());
+
     /** Typed in the detail view to reveal the password, and typed again to hide it. */
     private static final String REVEAL_OR_HIDE = "r";
     private static final String CONFIRM_DELETE = "y";
@@ -160,7 +164,8 @@ class EntryMenu {
         console.println("Username:         " + details.username());
         console.println("Password:         " + password);
         console.println("Category:         " + details.category().name());
-        console.println("Notes:            " + details.notes());
+        console.println("Notes:            "
+                + details.notes().replace("\n", NEXT_NOTES_LINE));
         console.println("Added:            " + format(entry.createdAt()));
         console.println("Last edited:      " + format(entry.updatedAt()));
         console.println("Password changed: " + format(entry.passwordChangedAt()));

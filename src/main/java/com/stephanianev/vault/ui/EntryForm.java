@@ -1,5 +1,8 @@
 package com.stephanianev.vault.ui;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +36,21 @@ class EntryForm {
 
     /** Typed to confirm that a generated password replaces the saved one. */
     private static final String CONFIRM_REPLACE = "y";
+
+    /** Typed on a line of its own to finish the notes. */
+    private static final String END_OF_NOTES = ".";
+
+    /**
+     * A Linux terminal hands over at most 4,095 bytes of one line and drops the rest without
+     * telling anyone. This is less than the notes may hold: a Cyrillic letter takes 2 bytes.
+     */
+    private static final int TERMINAL_LINE_LIMIT_BYTES = 4_095;
+
+    private static final String NOTES_HINT = "Notes can have several lines. Finish them with a "
+            + "line that is only a dot (" + END_OF_NOTES + ").";
+
+    private static final String NOTES_CUT_OFF = "A line of the notes is too long for the terminal, "
+            + "so its end may be missing. Please enter the notes again, in shorter lines.";
 
     private static final String HINT = "Press Enter to keep the value in brackets. Type "
             + CLEAR + " to clear an optional field.";
@@ -120,7 +138,7 @@ class EntryForm {
         String username = askText("Username", draft.username(), true);
         String password = askPassword(draft.password(), savedPassword);
         Category category = askCategory(draft.category());
-        String notes = askText("Notes", draft.notes(), true);
+        String notes = askNotes(draft.notes());
         return new Draft(title, url, username, password, category, notes);
     }
 
@@ -129,8 +147,7 @@ class EntryForm {
      *                 as typed, because emptying a required field is never allowed anyway
      */
     private String askText(String label, String current, boolean optional) {
-        String prompt = current.isEmpty() ? label + ": " : label + " [" + current + "]: ";
-        String answer = console.readLine(prompt);
+        String answer = console.readLine(promptFor(label, current));
         if (answer.isEmpty()) {
             return current;
         }
@@ -138,6 +155,61 @@ class EntryForm {
             return "";
         }
         return answer;
+    }
+
+    /** For example "Title: ", or "Title [Bank]: " if there is a value to keep. */
+    private String promptFor(String label, String current) {
+        return current.isEmpty() ? label + ": " : label + " [" + current + "]: ";
+    }
+
+    /**
+     * Reads notes of any number of lines. The first line works like any other optional field:
+     * Enter keeps the current notes and "-" clears them.
+     *
+     * <p>The notes end with a dot and not with an empty line, because pasted text often contains
+     * empty lines. Everything after the end would be taken as answers to the next questions,
+     * and would be missing from the notes without anyone noticing.
+     */
+    private String askNotes(String current) {
+        console.println(NOTES_HINT);
+        while (true) {
+            String firstLine = console.readLine(promptFor("Notes", current));
+            if (firstLine.isEmpty() || isEndOfNotes(firstLine)) {
+                return current;
+            }
+            if (firstLine.equals(CLEAR)) {
+                return "";
+            }
+            List<String> lines = readNotesFrom(firstLine);
+            if (!mayBeCutOff(lines)) {
+                return String.join("\n", lines);
+            }
+            console.println(NOTES_CUT_OFF);
+        }
+    }
+
+    private List<String> readNotesFrom(String firstLine) {
+        List<String> lines = new ArrayList<>();
+        String line = firstLine;
+        while (!isEndOfNotes(line)) {
+            lines.add(line);
+            line = console.readLine("");
+        }
+        return lines;
+    }
+
+    private boolean isEndOfNotes(String line) {
+        return line.strip().equals(END_OF_NOTES);
+    }
+
+    /** Checked only after the last line, so that no pasted line is left for the next question. */
+    private boolean mayBeCutOff(List<String> lines) {
+        for (String line : lines) {
+            if (line.getBytes(UTF_8).length >= TERMINAL_LINE_LIMIT_BYTES) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

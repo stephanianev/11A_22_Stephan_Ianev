@@ -76,6 +76,21 @@ class VaultMenuTest {
         assertTrue(io.allPasswordsWiped());
     }
 
+    // Review fixes CF3: the arrow key would be an unseen part of the password. Both prompts would
+    // get the same characters, so comparing the two answers does not catch it.
+    @Test
+    void arrowKeyInANewMasterPasswordIsRejected() {
+        String withLeftArrow = PASSWORD + "\033[D";
+        io.typeHidden(withLeftArrow).typeHidden(PASSWORD).typeHidden(PASSWORD).type(CONTINUE);
+
+        menu.create();
+
+        assertTrue(io.output().contains("special keys"));
+        vaultService.lock();
+        assertDoesNotThrow(() -> vaultService.unlock(PASSWORD.toCharArray()));
+        assertTrue(io.allPasswordsWiped());
+    }
+
     // CF1: Ctrl+D between the two prompts must still wipe the first password.
     @Test
     void inputEndingAfterTheFirstPasswordCreatesNoVault() {

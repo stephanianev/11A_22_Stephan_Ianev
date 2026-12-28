@@ -12,6 +12,7 @@ target
 # Secrets and real vaults
 .env
 *.mv.db
+*.trace.db
 
 # Not needed to build the app
 .claude

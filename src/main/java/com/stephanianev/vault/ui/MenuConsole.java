@@ -17,6 +17,13 @@ class MenuConsole {
     static final String DAMAGED_VAULT_FILE = "An entry could not be decrypted: the vault file "
             + "is damaged or was changed outside the app. Restore it from a backup.";
 
+    /** Shown when an answer contains the Esc character. */
+    static final String SPECIAL_KEY_USED = "Esc, arrow and other special keys cannot be "
+            + "part of an answer. Please type it again.";
+
+    /** The character the terminal sends for the Esc key. */
+    static final char ESC = '\033';
+
     private final ConsoleIO io;
 
     MenuConsole(ConsoleIO io) {
@@ -112,6 +119,21 @@ class MenuConsole {
     void waitForEnter() {
         println("");
         readLine("Press Enter to continue.");
+    }
+
+    /**
+     * Looks for the Esc character. Arrow and other special keys contain it too: the terminal
+     * sends them as Esc and more characters, for example Esc [ D for "left".
+     *
+     * @return true if Esc or another special key was pressed while typing the answer
+     */
+    static boolean containsSpecialKey(char[] answer) {
+        for (char character : answer) {
+            if (character == ESC) {
+                return true;
+            }
+        }
+        return false;
     }
 
     void clearScreen() {

@@ -46,7 +46,7 @@
 
              Version: deliberately NOT the newest. No version is set here, so Spring
              Boot 4.2 picks Flyway 12.11.0, although Flyway 13.14.0 exists (checked
-             2026-12-12). Spring Boot sets up and runs Flyway for the app from week 2,
+             2026-12-12). Spring Boot sets up and runs Flyway for the app,
              and Boot 4.2 is built and tested against Flyway 12. Flyway 13 is a new major
              version that may change that API, so forcing it here could break the app's
              startup. Upgrade by moving to a Spring Boot release that manages Flyway 13,

@@ -32,7 +32,8 @@ import com.stephanianev.vault.service.PasswordGeneratorService;
  * (CF3), and that a damaged vault file gives a message instead of a crash (CF4). The generator
  * tests check that a generated password is saved but never printed (generator CF4), and that
  * editing asks before a generated password replaces the saved one (replace confirmation). The
- * Esc tests check that leaving the form saves nothing (entry screens CF2).
+ * Esc tests check that leaving the form saves nothing (entry screens CF2). The notes tests check
+ * that notes are saved completely or the user is told (review fixes CF1 and CF2).
  *
  * <p>Uses the real services with in-memory repositories. Entries are added at one time and
  * the menu works at a later one, so the tests can tell whether a date was moved.
@@ -74,6 +75,9 @@ class EntryMenuTest {
     /** The Enter that answers "This replaces the saved password ..." with "keep it". */
     private static final String KEEP_SAVED = "";
     private static final String WORK_CATEGORY = "2";
+    private static final String END_OF_NOTES = ".";
+    /** A Linux terminal drops everything after this many bytes of one line. */
+    private static final int TERMINAL_LINE_LIMIT_BYTES = 4_095;
 
     private final InMemoryEntryRepository repository = new InMemoryEntryRepository();
     private final KeySession keySession = new KeySession();
@@ -423,6 +427,91 @@ class EntryMenuTest {
 
         assertEquals("shop-secret-3", onlyStoredEntry().details().password());
         assertTrue(io.allPasswordsWiped());
+    }
+
+    // Review fixes CF1: an empty line inside pasted notes must not end them.
+    @Test
+    void notesWithSeveralLinesAreSavedCompletely() {
+        typeNewEntryUpToTheNotes();
+        io.type("Recovery codes:").type("").type("1111-aaaa").type("-").type("  2222-bbbb")
+                .type(END_OF_NOTES).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals("Recovery codes:\n\n1111-aaaa\n-\n  2222-bbbb",
+                onlyStoredEntry().details().notes());
+    }
+
+    // Review fixes CF1: 2,048 Cyrillic letters are 4,096 bytes, so the terminal cuts the line.
+    @Test
+    void notesCutOffByTheTerminalAreAskedAgain() {
+        typeNewEntryUpToTheNotes();
+        io.type("б".repeat(2_048)).type("more").type(END_OF_NOTES)
+                .type("short notes").type(END_OF_NOTES).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertTrue(io.output().contains("too long for the terminal"));
+        assertEquals("short notes", onlyStoredEntry().details().notes());
+    }
+
+    // Review fixes CF1, the boundary: one byte under the limit was certainly not cut.
+    @Test
+    void longestLineThatIsCertainlyCompleteIsSaved() {
+        String cyrillic = "б".repeat(2_000);
+        String longestLine = cyrillic + "x".repeat(TERMINAL_LINE_LIMIT_BYTES - 1 - 4_000);
+        typeNewEntryUpToTheNotes();
+        io.type(longestLine).type(END_OF_NOTES).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(longestLine, onlyStoredEntry().details().notes());
+    }
+
+    // Review fixes CF2. Enter is covered by editWithOnlyEnterKeepsEveryValueAndThePasswordDate.
+    @Test
+    void onlyADotKeepsTheCurrentNotes() {
+        earlierService.add(BANK);
+        typeEditUpToTheNotes();
+        io.type(END_OF_NOTES).type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(BANK.notes(), onlyStoredEntry().details().notes());
+    }
+
+    // Review fixes CF2
+    @Test
+    void dashClearsTheCurrentNotes() {
+        earlierService.add(BANK);
+        typeEditUpToTheNotes();
+        io.type("-").type(CONTINUE).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals("", onlyStoredEntry().details().notes());
+    }
+
+    // Review fixes CF2: leaving in the middle of the notes keeps the old ones.
+    @Test
+    void escInALaterLineOfTheNotesSavesNothing() {
+        VaultEntry added = earlierService.add(BANK);
+        typeEditUpToTheNotes();
+        io.type("new notes").type(ESC).type(MENU_BACK);
+
+        menu.run();
+
+        assertEquals(Optional.of(added), repository.storedEntry(added.id()));
+    }
+
+    private void typeNewEntryUpToTheNotes() {
+        io.type(MENU_ADD).type("Shop").type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden("shop-secret-3").type(KEEP);
+    }
+
+    private void typeEditUpToTheNotes() {
+        io.type(MENU_EDIT).type(FIRST_ENTRY).type(KEEP).type(KEEP).type(KEEP)
+                .type(TYPE_IT_MYSELF).typeHidden(KEEP).type(KEEP);
     }
 
     /** Enter for the length and for each of the four character sets. */
