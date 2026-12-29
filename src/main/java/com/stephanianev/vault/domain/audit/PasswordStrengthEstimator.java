@@ -250,27 +250,12 @@ public class PasswordStrengthEstimator {
 
     /** For example, only lowercase letters give log2(26) = 4.7 bits for each character. */
     private double bitsPerCharacter(String password) {
-        boolean hasLowercase = false;
-        boolean hasUppercase = false;
-        boolean hasDigit = false;
-        boolean hasSymbol = false;
-        for (char character : password.toCharArray()) {
-            if (Character.isLowerCase(character)) {
-                hasLowercase = true;
-            } else if (Character.isUpperCase(character)) {
-                hasUppercase = true;
-            } else if (Character.isDigit(character)) {
-                hasDigit = true;
-            } else {
-                hasSymbol = true;
-            }
-        }
-
+        CharacterKinds kinds = new CharacterKinds(password.toCharArray());
         int choices = 0;
-        choices += hasLowercase ? LETTERS : 0;
-        choices += hasUppercase ? LETTERS : 0;
-        choices += hasDigit ? DIGITS : 0;
-        choices += hasSymbol ? SYMBOLS : 0;
+        choices += kinds.hasLowercase() ? LETTERS : 0;
+        choices += kinds.hasUppercase() ? LETTERS : 0;
+        choices += kinds.hasDigit() ? DIGITS : 0;
+        choices += kinds.hasSymbol() ? SYMBOLS : 0;
         return log2(choices);
     }
 

@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
  * without this Spring Data would treat the row as an existing one and update it in place,
  * which would overwrite the only copy of the data key. Always new means saving is always
  * an {@code INSERT}, and a second insert fails on the primary key. Changing the master
- * password (E3) will get its own method that updates the row on purpose.
+ * password (E3, not built) would need its own method that updates the row on purpose.
  */
 @Entity
 @Table(name = "vault_meta")

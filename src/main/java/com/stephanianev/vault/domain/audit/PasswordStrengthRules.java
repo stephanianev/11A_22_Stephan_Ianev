@@ -82,7 +82,8 @@ public class PasswordStrengthRules {
         if (hasOnlyDigits(password)) {
             weaknesses.add(Weakness.ONLY_DIGITS);
         }
-        if (hasTooFewKinds(password.length, countCharacterClasses(password))) {
+        CharacterKinds kinds = new CharacterKinds(password);
+        if (hasTooFewKinds(password.length, kinds.count())) {
             weaknesses.add(Weakness.TOO_FEW_KINDS_OF_CHARACTERS);
         }
         if (isCommon(password)) {
@@ -153,33 +154,6 @@ public class PasswordStrengthRules {
             }
         }
         return true;
-    }
-
-    /** Counts which of these appear: lowercase letters, uppercase letters, digits, symbols. */
-    private int countCharacterClasses(char[] password) {
-        boolean hasLowercase = false;
-        boolean hasUppercase = false;
-        boolean hasDigit = false;
-        boolean hasSymbol = false;
-        for (char character : password) {
-            if (Character.isLowerCase(character)) {
-                hasLowercase = true;
-            } else if (Character.isUpperCase(character)) {
-                hasUppercase = true;
-            } else if (Character.isDigit(character)) {
-                hasDigit = true;
-            } else {
-                hasSymbol = true;
-            }
-        }
-
-        int classes = 0;
-        for (boolean isPresent : new boolean[] {hasLowercase, hasUppercase, hasDigit, hasSymbol}) {
-            if (isPresent) {
-                classes++;
-            }
-        }
-        return classes;
     }
 
     /**

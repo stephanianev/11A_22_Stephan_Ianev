@@ -15,8 +15,9 @@ import com.stephanianev.vault.domain.exception.VaultLockedException;
  * <p>The key is kept as a {@code byte[]}, because a {@link SecretKey} from the JDK cannot be
  * wiped, while an array can be overwritten. Key objects are built only when asked for.
  *
- * <p>Every method is {@code synchronized}, so the idle timer (E2) can lock the vault from its
- * own thread without another thread reading a half-wiped key.
+ * <p>Every method is {@code synchronized}. The app has only one thread today, but if an
+ * auto-lock timer (E2, not built) were ever added, it could lock the vault from its own thread
+ * without another thread reading a half-wiped key.
  */
 @Component
 public class KeySession {
