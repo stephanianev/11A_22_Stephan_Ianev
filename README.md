@@ -2,21 +2,26 @@
 
 A single-user console app that keeps your passwords in an **encrypted local vault** and tells you **how healthy they are**.
 
-The built-in health auditor checks every stored password for weakness, reuse, age and obvious patterns. It turns the result into a **score from 0 to 100** that goes up as you fix things. A history of past scores is planned.
+The built-in health auditor checks every stored password for weakness, reuse, similarity, age and obvious patterns. It turns the result into a **score from 0 to 100** that goes up as you fix things.
 
-> **Status:** in development. The app works and can be used as described under [Build and run](#build-and-run). Features marked *planned, not built yet* are still missing.
+> **Status:** finished. Everything described here is built and works. What the app does not do is listed under [Not included](#not-included).
 
 ## Features
 
 | Feature | What it does |
 | --- | --- |
 | Encrypted vault | One master password protects everything. Every field you type into an entry is encrypted with AES-256-GCM and checked for tampering. |
-| Entries and categories | Add, view, edit and delete entries. Each entry belongs to a category (General, Work or Finance), and each category sets how old a password may get. *Planned, not built yet:* searching entries and adding your own categories. |
-| Health audit | Five checks (weak, reused, similar, old, username inside the password) produce a 0 to 100 score and a list of what to fix, worst entry first. |
-| Audit history | *Planned, not built yet.* Each audit will save only its score and a count per check, so you see the trend without the file revealing which entries are weak. Until then, nothing about an audit is saved. |
+| Entries and categories | Add, view, edit and delete entries. Each entry belongs to a category (General, Work or Finance), and each category sets how old a password may get. |
+| Health audit | Five checks (weak, reused, similar, old, username inside the password) produce a 0 to 100 score and a list of what to fix, worst entry first. The result is only shown on screen, never saved. |
 | Password generator | Random passwords of 12 or more characters that never break a rule of the weak-password check. |
-| Auto-lock | *Planned, not built yet.* The vault will lock itself after 5 minutes without a command (setting `vault.idle-lock-minutes`). Until then, lock it from the main menu before you leave it. |
 | Safe input | Passwords are typed hidden and shown as `********` until you choose to reveal one. |
+
+### Not included
+
+- **Auto-lock.** The vault stays open until you lock it from the main menu or leave the app, so do that before you walk away.
+- **Changing the master password.** The only way to get a new one is to create a new vault and type the entries in again.
+- **Audit history.** Only the current score is shown. The database already has two tables for a history, but they stay empty.
+- **Searching entries and adding your own categories.**
 
 ### How the audit scores your vault
 
@@ -58,7 +63,7 @@ flowchart TD
     DEK -->|"encrypts each field (AES-256-GCM)"| F["Title, URL, username,<br/>password, notes"]
 ```
 
-- The master password unlocks a random data key, and the data key encrypts every field. Changing the master password (*planned, not built yet*) will re-encrypt only the data key, not every entry.
+- The master password unlocks a random data key, and the data key encrypts every field.
 - Each field gets a fresh random nonce and is tied to its own entry and field, so a ciphertext copied somewhere else fails to decrypt.
 - A wrong master password is detected because the data key fails to decrypt, so no password hash is stored anywhere.
 - Only standard JDK cryptography is used. Nothing is home-made.
@@ -73,12 +78,10 @@ The vault protects you against **someone who steals the database file**. It does
 
 Also good to know:
 
-- The file still shows category names and maximum ages, timestamps and the key-derivation settings, and once the audit history is built also audit scores and counts. It never shows titles, usernames, passwords or notes.
+- The file still shows category names and maximum ages, timestamps and the key-derivation settings. It never shows titles, usernames, passwords or notes.
 - The file also shows how long each encrypted field is, so someone with the file can tell which passwords are short and which fields are empty.
 - When you leave a screen, the app clears it and asks the terminal to clear its scrollback too, so a revealed password is not left behind. Most terminals do this. A terminal that ignores the request keeps its scrollback, and then the password stays there until you clear it yourself.
 - Java cannot reliably wipe text from memory, so clearing keys and passwords from memory is best effort.
-- The master password cannot be changed yet; that feature is planned. Until then, the only way to get a new one is to create a new vault and type the entries in again.
-- Once changing the master password is built, it will not replace the data key. Someone who has an older copy of the file and the old password will still be able to read newer copies.
 - **Back up your vault by copying the database file, with the app closed.** Copying it while the app runs can give a broken backup. A forgotten master password cannot be recovered.
 
 ## Architecture
@@ -87,7 +90,7 @@ A **layered monolith**: one Java application, one process, one database (embedde
 
 ```mermaid
 flowchart TD
-    UI["<b>ui</b><br/>console menus and input"] -->|calls| S["<b>service</b><br/>VaultService, EntryService, CategoryService, AuditService<br/>KeySession holds the unlocked key"]
+    UI["<b>ui</b><br/>console menus and input"] -->|calls| S["<b>service</b><br/>VaultService, EntryService, CategoryService,<br/>AuditService, PasswordGeneratorService<br/>KeySession holds the unlocked key"]
     S -->|uses| D["<b>domain</b><br/>entries, audit checks, scoring, generator<br/>crypto and repository interfaces<br/>no Spring or JPA"]
     I["<b>infrastructure</b><br/>JPA entities and repositories<br/>AES-GCM and PBKDF2"] -->|implements| D
     I -->|reads and writes| DB[("H2 file or PostgreSQL<br/>secrets stored as ciphertext")]
@@ -114,7 +117,7 @@ flowchart TD
 | Framework | Spring Boot (console only, no web server) and Spring Data JPA with Hibernate |
 | Database | H2 in file mode by default, or a PostgreSQL 18 server; both with Flyway migrations |
 | Crypto | JDK `javax.crypto`: AES-256-GCM, PBKDF2-HMAC-SHA256, `SecureRandom` |
-| Tests | JUnit 6, Mockito, in-memory H2, and PostgreSQL in Docker through Testcontainers |
+| Tests | JUnit 6, in-memory H2, and PostgreSQL in Docker through Testcontainers |
 | Containers | Docker with Compose, and Kubernetes (a local [kind](https://kind.sigs.k8s.io) cluster). [ttyd](https://github.com/tsl0922/ttyd) shows the console app in the browser. |
 | CI/CD | GitHub Actions: runs `./mvnw verify`, publishes the Docker image and deploys it to the cluster |
 
@@ -242,7 +245,7 @@ src/main/java/com/stephanianev/vault
 ├── service          use cases and the key session
 ├── infrastructure   JPA, repository adapters, AES-GCM, PBKDF2
 ├── ui               console menus and input
-└── config           start-up wiring of the domain objects
+└── config           start-up wiring and clear start-up errors
 ```
 
 ## Author

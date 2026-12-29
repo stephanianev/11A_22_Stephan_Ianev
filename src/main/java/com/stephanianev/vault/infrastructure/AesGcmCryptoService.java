@@ -92,7 +92,8 @@ public class AesGcmCryptoService implements CryptoService {
      * Creates a cipher ready to encrypt or decrypt one value.
      *
      * <p>A new {@link Cipher} is created for every call because a Cipher object is not
-     * thread-safe, and the idle-lock timer will run on a second thread.
+     * thread-safe. The app has only one thread today, but this class would stay safe if an
+     * auto-lock timer (E2, not built) ever added a second one.
      */
     private Cipher createCipher(int mode, SecretKey key, byte[] nonce, byte[] associatedData) {
         try {
